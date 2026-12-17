@@ -25,7 +25,7 @@ export function PotSkinsModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/45 p-4 backdrop-blur-xs"
+      className="safe-area-modal fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="pot-skins-title"
@@ -97,7 +97,7 @@ export function PotSkinsModal({
                         <button
                           type="button"
                           onClick={() => onSelectSkin(skin.id)}
-                          className="rounded-xl bg-[#8EC9FF]/35 px-4 py-2 text-xs font-bold text-[#4A3550] transition-colors hover:bg-[#8EC9FF]/55 whitespace-nowrap shrink-0"
+                          className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#8EC9FF]/35 px-4 py-2 text-xs font-bold text-[#4A3550] transition-colors hover:bg-[#8EC9FF]/55 whitespace-nowrap shrink-0"
                         >
                           Equip Pot
                         </button>
@@ -106,7 +106,7 @@ export function PotSkinsModal({
                           type="button"
                           disabled={!canAfford}
                           onClick={() => onBuySkin(skin.id, skin.cost)}
-                          className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                          className={`inline-flex min-h-[40px] items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                             canAfford
                               ? 'bg-[#FF7EB6] text-[#4A3550] hover:bg-[#ff6aa9]'
                               : 'cursor-not-allowed bg-[#4A3550]/10 text-[#4A3550]/45'
@@ -129,7 +129,7 @@ export function PotSkinsModal({
               <button
                 type="button"
                 onClick={onClaimGardenGift}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#FFD93D] px-3.5 py-2 text-xs font-bold text-[#4A3550] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#FFD93D] px-4 py-2 text-xs font-bold text-[#4A3550] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Watch Ad · +50 Coins
@@ -160,7 +160,7 @@ export function PotSkinsModal({
                       type="button"
                       disabled={!canAfford}
                       onClick={() => onBuyPowerUp(key, meta.cost)}
-                      className={`mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                      className={`mt-4 inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
                         canAfford
                           ? 'bg-[#FF7EB6] text-[#4A3550] hover:bg-[#ff6aa9]'
                           : 'cursor-not-allowed bg-[#4A3550]/10 text-[#4A3550]/45'

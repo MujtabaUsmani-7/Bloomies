@@ -1,0 +1,7 @@
+﻿node_modules/
+dist/
+dist-itch/
+*.zip
+*.bak
+.DS_Store
+chrome-profile/

@@ -66,12 +66,12 @@ export function ShareCardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/50 p-4 backdrop-blur-xs"
+      className="safe-area-modal fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/50 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-card-title"
     >
-      <div className="flex w-full max-w-md flex-col overflow-hidden rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
+      <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
         <div className="flex items-center justify-between border-b border-[#4A3550]/10 px-5 py-4">
           <h2 id="share-card-title" className="font-display text-xl font-bold text-[#4A3550]">
             Share My Best Bloom
@@ -79,7 +79,7 @@ export function ShareCardModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
             aria-label="Close share card"
           >
             <X className="h-4 w-4" />
@@ -103,7 +103,7 @@ export function ShareCardModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF7EB6] px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#ff6aa9] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF7EB6] px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#ff6aa9] whitespace-nowrap shrink-0"
             >
               <Download className="h-4 w-4" />
               Save Image
@@ -111,7 +111,7 @@ export function ShareCardModal({
             <button
               type="button"
               onClick={handleCopyText}
-              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#4A3550]/15 bg-white px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#FFF1E6] whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#4A3550]/15 bg-white px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#FFF1E6] whitespace-nowrap shrink-0"
             >
               {copied ? <Check className="h-4 w-4 text-[#439A6C]" /> : <Copy className="h-4 w-4" />}
               {copied ? 'Copied' : 'Copy Score'}

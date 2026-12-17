@@ -9,6 +9,8 @@ export interface AdBreakPreviewState {
   kind: 'rewarded' | 'interstitial';
   placementLabel: string;
   secondsLeft: number;
+  /** True while a real portal ad is being requested or played. */
+  portalAd?: boolean;
 }
 
 interface PokiSDKGlobal {
@@ -24,9 +26,11 @@ interface PokiSDKGlobal {
 interface CrazyGamesSDKGlobal {
   SDK: {
     init: () => Promise<void>;
+    /** 'disabled' on domains that are not CrazyGames (after init settles). */
+    environment: 'uninitialized' | 'local' | 'crazygames' | 'disabled';
     game: {
-      sdkGameLoadingStart: () => void;
-      sdkGameLoadingStop: () => void;
+      loadingStart: () => void;
+      loadingStop: () => void;
       gameplayStart: () => void;
       gameplayStop: () => void;
       happytime: () => void;
@@ -84,20 +88,27 @@ class PortalAdService {
         await window.PokiSDK.init();
         window.PokiSDK.gameLoadingFinished();
       } else if (this.platform === 'crazygames' && window.CrazyGames?.SDK) {
-        await window.CrazyGames.SDK.init();
-        window.CrazyGames.SDK.game.sdkGameLoadingStop();
+        const sdk = window.CrazyGames.SDK;
+        await sdk.init();
+        // SDK v3 resolves with environment "disabled" on domains that are not CrazyGames.
+        if (sdk.environment === 'disabled') {
+          this.platform = 'standalone';
+        } else {
+          sdk.game.loadingStop();
+        }
       }
     } catch {
       // Never block game launch if an ad-blocker or portal script rejects init
+      this.platform = 'standalone';
     }
 
     this.initialized = true;
+    // Send a gameplayStart that arrived while the SDK was still initializing.
+    if (this.isPlayingSignalActive) this.sendGameplayStart();
     return this.platform;
   }
 
-  public gameplayStart() {
-    if (this.isPlayingSignalActive) return;
-    this.isPlayingSignalActive = true;
+  private sendGameplayStart() {
     try {
       if (this.platform === 'poki') {
         window.PokiSDK?.gameplayStart();
@@ -109,9 +120,7 @@ class PortalAdService {
     }
   }
 
-  public gameplayStop() {
-    if (!this.isPlayingSignalActive) return;
-    this.isPlayingSignalActive = false;
+  private sendGameplayStop() {
     try {
       if (this.platform === 'poki') {
         window.PokiSDK?.gameplayStop();
@@ -123,7 +132,22 @@ class PortalAdService {
     }
   }
 
+  public gameplayStart() {
+    if (this.isPlayingSignalActive) return;
+    this.isPlayingSignalActive = true;
+    if (!this.initialized) return;
+    this.sendGameplayStart();
+  }
+
+  public gameplayStop() {
+    if (!this.isPlayingSignalActive) return;
+    this.isPlayingSignalActive = false;
+    if (!this.initialized) return;
+    this.sendGameplayStop();
+  }
+
   public happyTime() {
+    if (!this.initialized) return;
     try {
       if (this.platform === 'poki') {
         window.PokiSDK?.happytime(1);
@@ -135,6 +159,21 @@ class PortalAdService {
     }
   }
 
+  /** Blocking overlay state: shown while a portal ad is requested/played. */
+  private setPortalAdOverlay(
+    active: boolean,
+    kind: 'rewarded' | 'interstitial',
+    placementLabel: string
+  ) {
+    this.previewListener?.({
+      active,
+      kind,
+      placementLabel,
+      secondsLeft: 0,
+      portalAd: active,
+    });
+  }
+
   private runStandalonePreview(
     kind: 'rewarded' | 'interstitial',
     placementLabel: string,
@@ -142,6 +181,8 @@ class PortalAdService {
   ): Promise<boolean> {
     return new Promise((resolve) => {
       let remaining = durationSec;
+      // Standalone demo break: mute the game while our simulated break is on screen.
+      soundEngine.setAdMuted(true);
       this.previewListener?.({
         active: true,
         kind,
@@ -178,7 +219,6 @@ class PortalAdService {
 
     const wasPlaying = this.isPlayingSignalActive;
     if (wasPlaying) this.gameplayStop();
-    soundEngine.setAdMuted(true);
 
     const labels: Record<RewardPlacement, string> = {
       second_chance: 'Second Chance — Clear Top Row',
@@ -187,6 +227,7 @@ class PortalAdService {
     };
 
     let rewarded = false;
+    let portalAdShown = false;
 
     try {
       if (this.platform === 'poki' && window.PokiSDK) {
@@ -194,6 +235,9 @@ class PortalAdService {
           soundEngine.setAdMuted(true);
         });
       } else if (this.platform === 'crazygames' && window.CrazyGames?.SDK) {
+        // Block the UI while the ad is requested/played; mute only once the ad starts.
+        this.setPortalAdOverlay(true, 'rewarded', labels[placement]);
+        portalAdShown = true;
         rewarded = await new Promise<boolean>((resolve) => {
           window.CrazyGames!.SDK.ad.requestAd('rewarded', {
             adStarted: () => soundEngine.setAdMuted(true),
@@ -208,6 +252,7 @@ class PortalAdService {
       rewarded = false;
     } finally {
       soundEngine.setAdMuted(false);
+      if (portalAdShown) this.setPortalAdOverlay(false, 'rewarded', '');
       this.adInFlight = false;
     }
 
@@ -220,7 +265,8 @@ class PortalAdService {
 
     const wasPlaying = this.isPlayingSignalActive;
     if (wasPlaying) this.gameplayStop();
-    soundEngine.setAdMuted(true);
+
+    let portalAdShown = false;
 
     try {
       if (this.platform === 'poki' && window.PokiSDK) {
@@ -228,6 +274,8 @@ class PortalAdService {
           soundEngine.setAdMuted(true);
         });
       } else if (this.platform === 'crazygames' && window.CrazyGames?.SDK) {
+        this.setPortalAdOverlay(true, 'interstitial', '');
+        portalAdShown = true;
         await new Promise<void>((resolve) => {
           window.CrazyGames!.SDK.ad.requestAd('midgame', {
             adStarted: () => soundEngine.setAdMuted(true),
@@ -242,6 +290,7 @@ class PortalAdService {
       // Never block restart if an ad fails to fill
     } finally {
       soundEngine.setAdMuted(false);
+      if (portalAdShown) this.setPortalAdOverlay(false, 'interstitial', '');
       this.adInFlight = false;
     }
   }

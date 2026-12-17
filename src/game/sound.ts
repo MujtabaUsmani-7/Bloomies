@@ -4,6 +4,23 @@ class SoundEngine {
   private adMuted = false;
   private hapticsEnabled = true;
 
+  constructor() {
+    // iOS Safari can interrupt the AudioContext (phone call, backgrounding, app switch).
+    // Resuming from a user gesture (touchend/click) restores sound on the next interaction.
+    if (typeof document !== 'undefined') {
+      const resumeOnGesture = () => {
+        const ctx = this.ctx;
+        if (!ctx || this.adMuted || !this.enabled) return;
+        const state = ctx.state as string;
+        if (state === 'suspended' || state === 'interrupted') {
+          ctx.resume().catch(() => {});
+        }
+      };
+      document.addEventListener('touchend', resumeOnGesture, { passive: true });
+      document.addEventListener('click', resumeOnGesture, { passive: true });
+    }
+  }
+
   public setSettings(soundEnabled: boolean, hapticsEnabled: boolean) {
     this.enabled = soundEnabled;
     this.hapticsEnabled = hapticsEnabled;
@@ -29,8 +46,11 @@ class SoundEngine {
         this.ctx = new AudioCtx();
       }
     }
-    if (this.ctx && this.ctx.state === 'suspended') {
-      this.ctx.resume().catch(() => {});
+    if (this.ctx) {
+      const state = this.ctx.state as string;
+      if ((state === 'suspended' || state === 'interrupted') && !this.adMuted && this.enabled) {
+        this.ctx.resume().catch(() => {});
+      }
     }
     return this.ctx;
   }

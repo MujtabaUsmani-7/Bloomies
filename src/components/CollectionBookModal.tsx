@@ -17,7 +17,7 @@ export function CollectionBookModal({ open, progress, onClose }: CollectionBookM
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/45 p-4 backdrop-blur-xs"
+      className="safe-area-modal fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/45 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
       aria-labelledby="collection-book-title"

@@ -982,7 +982,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             <button
               type="button"
               onClick={onCancelPowerUp}
-              className="rounded-lg bg-[#4A3550]/10 px-2.5 py-1 text-xs font-bold text-[#4A3550] hover:bg-[#4A3550]/20 whitespace-nowrap shrink-0"
+              className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-lg bg-[#4A3550]/10 px-3 py-1 text-xs font-bold text-[#4A3550] hover:bg-[#4A3550]/20 whitespace-nowrap"
             >
               Cancel
             </button>
