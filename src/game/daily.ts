@@ -34,40 +34,43 @@ export function createSeededRng(seedStr: string): () => number {
 
 /**
  * Generates the next droppable flower stage (0..4: Seed..Marigold).
- * Keeps early drops forgiving so players feel clever in the first 30 seconds.
+ * Early drops stay forgiving, then the pool tilts toward bigger blooms as a
+ * run goes on (drop pressure), so the pot fills faster the longer you survive.
  */
 export function pickDropStage(rng: () => number, dropIndex: number, highestStageReached: number): number {
   const r = rng();
+  // Every 25 drops the board gets a little stingier with tiny blooms.
+  const pressure = Math.min(2, Math.floor(dropIndex / 25));
 
   // First 5 drops: strictly Seeds, Sprouts, Buds so early merges come effortlessly
   if (dropIndex < 5) {
-    if (r < 0.48) return 0;
-    if (r < 0.84) return 1;
+    if (r < 0.45) return 0;
+    if (r < 0.80) return 1;
     return 2;
   }
 
   // Next drops / until the player has grown a Jasmine (stage 5): slowly introduce Daisy
   if (dropIndex < 14 && highestStageReached < 5) {
-    if (r < 0.36) return 0;
-    if (r < 0.68) return 1;
-    if (r < 0.90) return 2;
+    if (r < 0.30) return 0;
+    if (r < 0.62) return 1;
+    if (r < 0.86) return 2;
     return 3;
   }
 
   // Mid-game (up to Rose): full Seed .. Marigold pool
   if (highestStageReached < 7) {
-    if (r < 0.30) return 0; // Seed
-    if (r < 0.58) return 1; // Sprout
-    if (r < 0.80) return 2; // Bud
-    if (r < 0.93) return 3; // Daisy
+    if (r < 0.26 - pressure * 0.06) return 0; // Seed
+    if (r < 0.52 - pressure * 0.06) return 1; // Sprout
+    if (r < 0.74) return 2; // Bud
+    if (r < 0.90) return 3; // Daisy
     return 4; // Marigold
   }
 
   // Late-game (Rose and beyond): ease off tiny Seeds so the pot stays playable
   // while chasing Sunflower, Lotus and the Golden Lotus.
-  if (r < 0.21) return 0; // Seed
-  if (r < 0.48) return 1; // Sprout
-  if (r < 0.75) return 2; // Bud
-  if (r < 0.91) return 3; // Daisy
+  if (r < 0.18 - pressure * 0.05) return 0; // Seed
+  if (r < 0.44 - pressure * 0.05) return 1; // Sprout
+  if (r < 0.72) return 2; // Bud
+  if (r < 0.90) return 3; // Daisy
   return 4; // Marigold
 }
