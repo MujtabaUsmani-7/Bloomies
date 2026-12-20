@@ -7,5 +7,7 @@ dist-poki/
 *.log
 .DS_Store
 chrome-profile/
+.wrangler/
+.dev.vars*
 .env
 .env.*
