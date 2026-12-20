@@ -5,6 +5,7 @@ import {
   DANGER_LINE_Y,
   DROPPER_Y,
   FLOWER_STAGES,
+  MAX_COMBO_MULTIPLIER,
   OVERFLOW_LIMIT_SECONDS,
   PLAYFIELD_HEIGHT,
   PLAYFIELD_WIDTH,
@@ -191,9 +192,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
     const createFlowerBody = (stage: number, x: number, y: number, isMergedSpawn = false): FlowerEntity => {
       const def = FLOWER_STAGES[stage] || FLOWER_STAGES[0];
       const body = Matter.Bodies.circle(x, y, def.radius, {
-        restitution: 0.22,
+        restitution: 0.32,
         friction: 0.26,
-        frictionAir: 0.012,
+        frictionAir: 0.008,
         density: 0.0018 + stage * 0.00018,
         label: `flower_${stage}`,
       });
@@ -372,7 +373,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
       const now = performance.now();
       if (now - sim.lastMergeAt <= COMBO_WINDOW_MS) {
-        sim.combo += 1;
+        sim.combo = Math.min(MAX_COMBO_MULTIPLIER, sim.combo + 1);
       } else {
         sim.combo = 1;
       }
@@ -465,7 +466,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         if (!sim || sim.flowers.size === 0) return false;
 
         // Target Seeds & Sprouts first; if none, target lowest stage present
-        let targets = Array.from(sim.flowers.values()).filter((f) => f.stage <= 1);
+        let targets = Array.from(sim.flowers.values())
+          .filter((f) => f.stage <= 1)
+          .slice(0, 5);
         if (targets.length === 0) {
           let minStage = 10;
           sim.flowers.forEach((f) => {
@@ -483,7 +486,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           sim.flowers.delete(ent.body.id);
         }
 
-        sim.dangerSeconds = Math.max(0, sim.dangerSeconds - 1.5);
+        sim.dangerSeconds = Math.max(0, sim.dangerSeconds - 0.8);
         sim.callouts.push({
           x: PLAYFIELD_WIDTH / 2,
           y: POT_TOP_Y + 48,
@@ -935,7 +938,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       const activePU = propsRef.current.activePowerUp;
       if (activePU === 'sunshine') {
         const hit = findFlowerAt(pt.x, pt.y);
-        if (hit && hit.stage < 10) {
+        if (hit && hit.stage < 5) {
           const nextStage = hit.stage + 1;
           const nextDef = FLOWER_STAGES[nextStage];
           const px = Math.max(
