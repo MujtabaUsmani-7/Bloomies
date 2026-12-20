@@ -2,7 +2,7 @@
 
 **Bloomies** is a cozy drop-and-merge garden puzzle game for the browser (a "Suika-style" physics game). You drop blooms into a pot, match identical ones to evolve them, and try to reach the Golden Lotus without letting the pot overflow.
 
-Play: https://bloomies.mujtbausmani56.workers.dev/ · Blog: https://bloomiesgarden.blogspot.com
+Play: https://bloomies.mustacreations.workers.dev/ · Blog: https://bloomiesgarden.blogspot.com
 
 ---
 

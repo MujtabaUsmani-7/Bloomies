@@ -79,7 +79,7 @@ leaderboard.
 ### Current host
 
 The game now runs on Cloudflare Workers Static Assets:
-`https://bloomies.mujtbausmani56.workers.dev/`
+`https://bloomies.mustacreations.workers.dev/`
 (deployed from the repo via `wrangler.jsonc`; see the deploy settings in
 `wrangler.jsonc`). The options below are alternative hosts you can still use.
 
