@@ -39,8 +39,8 @@ export function createSeededRng(seedStr: string): () => number {
  */
 export function pickDropStage(rng: () => number, dropIndex: number, highestStageReached: number): number {
   const r = rng();
-  // Every 25 drops the board gets a little stingier with tiny blooms.
-  const pressure = Math.min(2, Math.floor(dropIndex / 25));
+  // Every 15 drops the board gets a little stingier with tiny blooms.
+  const pressure = Math.min(3, Math.floor(dropIndex / 15));
 
   // First 5 drops: strictly Seeds, Sprouts, Buds so early merges come effortlessly
   if (dropIndex < 5) {
@@ -59,8 +59,8 @@ export function pickDropStage(rng: () => number, dropIndex: number, highestStage
 
   // Mid-game (up to Rose): full Seed .. Marigold pool
   if (highestStageReached < 7) {
-    if (r < 0.26 - pressure * 0.06) return 0; // Seed
-    if (r < 0.52 - pressure * 0.06) return 1; // Sprout
+    if (r < 0.26 - pressure * 0.05) return 0; // Seed
+    if (r < 0.52 - pressure * 0.05) return 1; // Sprout
     if (r < 0.74) return 2; // Bud
     if (r < 0.90) return 3; // Daisy
     return 4; // Marigold
@@ -68,8 +68,8 @@ export function pickDropStage(rng: () => number, dropIndex: number, highestStage
 
   // Late-game (Rose and beyond): ease off tiny Seeds so the pot stays playable
   // while chasing Sunflower, Lotus and the Golden Lotus.
-  if (r < 0.18 - pressure * 0.05) return 0; // Seed
-  if (r < 0.44 - pressure * 0.05) return 1; // Sprout
+  if (r < 0.18 - pressure * 0.04) return 0; // Seed
+  if (r < 0.44 - pressure * 0.04) return 1; // Sprout
   if (r < 0.72) return 2; // Bud
   if (r < 0.90) return 3; // Daisy
   return 4; // Marigold
