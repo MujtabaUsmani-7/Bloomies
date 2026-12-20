@@ -849,7 +849,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
 
       const now = performance.now();
-      if (now - sim.lastDropAt < 360) return;
+      if (now - sim.lastDropAt < 600) return;
 
       const def = FLOWER_STAGES[sim.currentStage];
       const minX = POT_WALL_THICKNESS + def.radius + 4;
