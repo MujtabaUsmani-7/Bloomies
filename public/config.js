@@ -11,5 +11,6 @@
  * load by adding ?lb=https://... to the game URL.
  */
 window.BLOOMIES_CONFIG = {
-  leaderboardUrl: '',
+  leaderboardUrl:
+    'https://script.google.com/macros/s/AKfycbwBwLvuXI1OW4ANwMwSshOTiJVHT3AC-jhrndIlQdpTnk_2leYzBh3CkQLkjmrZ8zH3/exec',
 };
