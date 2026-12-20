@@ -33,26 +33,34 @@ export function createSeededRng(seedStr: string): () => number {
 }
 
 /**
+ * Weighted drop pool (Seed..Marigold). Marigold is only added once the player
+ * has merged one themselves; until then the first four weights are
+ * re-normalized so the draw stays fair.
+ */
+const DROP_WEIGHTS = [0.28, 0.25, 0.22, 0.15, 0.1];
+
+/**
  * Generates the next droppable flower stage (0..4: Seed..Marigold).
- * After a short opening sequence, each of the five droppable tiers is equally
- * likely (20%), classic fruit-merge style. Larger blooms are never handed out
- * automatically: a stage is only droppable once the player has grown it
- * themselves by merging (orange Marigold and up).
+ * After a short opening sequence the pool is weighted toward smaller blooms.
+ * Larger blooms are never handed out automatically: a stage is only droppable
+ * once the player has grown it themselves by merging (orange Marigold and up).
  */
 export function pickDropStage(rng: () => number, dropIndex: number, highestStageReached: number): number {
   const r = rng();
 
-  let stage: number;
   if (dropIndex < 5) {
     // Opening sequence: small blooms only, so the first merges are easy.
-    stage = r < 0.45 ? 0 : r < 0.8 ? 1 : 2;
-  } else {
-    // Classic rules: uniform 1-in-5 draw across the five spawnable tiers.
-    stage = Math.floor(r * 5);
+    return r < 0.45 ? 0 : r < 0.8 ? 1 : 2;
   }
 
-  // Daisy (stage 3) and below remain automatic; anything bigger must have been
-  // created by the player first.
-  const maxAutoStage = Math.max(3, highestStageReached);
-  return Math.min(stage, maxAutoStage);
+  const poolSize = highestStageReached >= 4 ? 5 : 4;
+  let total = 0;
+  for (let i = 0; i < poolSize; i++) total += DROP_WEIGHTS[i];
+
+  let roll = r * total;
+  for (let i = 0; i < poolSize; i++) {
+    roll -= DROP_WEIGHTS[i];
+    if (roll < 0) return i;
+  }
+  return poolSize - 1;
 }
