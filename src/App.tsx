@@ -96,6 +96,8 @@ export default function App() {
     secondsLeft: 0,
   });
 
+  // Rewarded-ad buttons only make sense where a real ad SDK exists (portal builds).
+  const [adsAvailable, setAdsAvailable] = useState(false);
   const lastHappyComboRef = useRef(0);
   const runDateRef = useRef(todayKey);
   const runIdRef = useRef(0);
@@ -120,7 +122,7 @@ export default function App() {
 
   useEffect(() => {
     portalAds.setPreviewListener(setAdPreview);
-    portalAds.init();
+    portalAds.init().then((platform) => setAdsAvailable(platform !== 'standalone'));
     return () => portalAds.setPreviewListener(null);
   }, []);
 
@@ -645,7 +647,7 @@ export default function App() {
                     Grow the Golden Lotus
                   </h1>
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
-                    Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without overflowing the pot for 3 seconds.
+                    Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without letting the pot overflow.
                   </p>
                   <p className="title-kbd-hint mt-1.5 hidden text-[11px] font-semibold text-[#4A3550]/60 sm:block">
                     Keyboard: ← → to aim · Space to drop · P to pause
@@ -791,7 +793,7 @@ export default function App() {
                   )}
 
                   <div className="gameover-actions mt-4 flex w-full max-w-[280px] flex-col gap-2">
-                    {!usedSecondChance && (
+                    {!usedSecondChance && adsAvailable && (
                       <button
                         type="button"
                         onClick={handleSecondChance}
@@ -821,7 +823,7 @@ export default function App() {
                       </button>
                     </div>
 
-                    <button
+                    {adsAvailable && (<button
                       type="button"
                       disabled={usedDoubleCoins || runCoinsEarned <= 0}
                       onClick={handleDoubleCoins}
@@ -829,7 +831,7 @@ export default function App() {
                     >
                       <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
                       {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins'}
-                    </button>
+                    </button>)}
 
                     <button
                       type="button"
@@ -1051,6 +1053,7 @@ export default function App() {
         onBuySkin={handleBuySkin}
         onBuyPowerUp={handleBuyPowerUp}
         onClaimGardenGift={handleClaimGardenGift}
+        canWatchAds={adsAvailable}
         onClose={() => setShowPots(false)}
       />
 
