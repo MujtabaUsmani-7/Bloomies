@@ -6,8 +6,9 @@ export const POT_WALL_THICKNESS = 18;
 export const POT_TOP_Y = 128;
 export const DANGER_LINE_Y = 116;
 export const DROPPER_Y = 58;
-export const OVERFLOW_LIMIT_SECONDS = 3.0;
-export const COMBO_WINDOW_MS = 2000;
+export const OVERFLOW_LIMIT_SECONDS = 1.5;
+export const COMBO_WINDOW_MS = 1000;
+export const MAX_COMBO_MULTIPLIER = 5;
 
 export const FLOWER_STAGES: FlowerStageDef[] = [
   {
@@ -222,8 +223,8 @@ export const POWER_UP_META = {
   rain: {
     name: 'Rain',
     cost: 60,
-    shortDesc: 'Clears smallest seeds & sprouts',
-    instruction: 'Sweeps away the smallest blooms to make room in your pot.',
+    shortDesc: 'Clears up to five tiny blooms',
+    instruction: 'Sweeps away up to five of the smallest blooms to make room in your pot.',
   },
   bee: {
     name: 'Bee',
@@ -234,7 +235,7 @@ export const POWER_UP_META = {
   sunshine: {
     name: 'Sunshine',
     cost: 110,
-    shortDesc: 'Upgrades one flower +1 stage',
-    instruction: 'Tap any flower (below Golden Lotus) to bloom it to the next stage.',
+    shortDesc: 'Upgrades one early bloom +1 stage',
+    instruction: 'Tap any bloom up to Marigold to grow it one stage.',
   },
 } as const;
