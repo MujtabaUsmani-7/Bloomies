@@ -5,7 +5,7 @@ puzzle built with React, Vite, and Matter.js.
 
 ## Features
 
-- 11 flower stages (Seed → Golden Lotus), combo scoring, 3-second overflow danger timer
+- 11 flower stages (Seed → Golden Lotus), combo scoring, short overflow danger timer
 - Classic Garden (endless, random drops) and Daily Garden (same seed sequence for everyone
   each day)
 - Responsive playfield with pointer/touch dragging **and** keyboard controls

@@ -42,7 +42,7 @@ add a title, and publish.
 4. `post-4-daily-challenge.html`
 
 On the how-to-play post, replace the `__BLOOMIES_GAME_URL__` marker with the
-hosted game URL (currently `https://fastidious-figolla-020dd3.netlify.app/`),
+hosted game URL (currently `https://bloomies.mujtbausmani56.workers.dev/`),
 or paste the full embed block from `home-play.html`.
 
 ## 4. Before applying to Adsterra

@@ -95,9 +95,9 @@ export default function App() {
     placementLabel: '',
     secondsLeft: 0,
   });
-
   // Rewarded-ad buttons only make sense where a real ad SDK exists (portal builds).
   const [adsAvailable, setAdsAvailable] = useState(false);
+
   const lastHappyComboRef = useRef(0);
   const runDateRef = useRef(todayKey);
   const runIdRef = useRef(0);
@@ -733,7 +733,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Game Over Modal Overlay — scrolls inside the playfield on short screens */}
+            {/* Game Over Modal Overlay — compacts to fit the playfield (see index.css) */}
             {gameState === 'GAME_OVER' && (
               <div className="gameover-overlay absolute inset-0 flex flex-col overflow-y-auto overflow-x-hidden rounded-3xl bg-[#FFF8F2]/95 p-4 text-center backdrop-blur-xs sm:p-6">
                 <div className="m-auto flex w-full flex-col items-center">
@@ -823,15 +823,17 @@ export default function App() {
                       </button>
                     </div>
 
-                    {adsAvailable && (<button
-                      type="button"
-                      disabled={usedDoubleCoins || runCoinsEarned <= 0}
-                      onClick={handleDoubleCoins}
-                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] disabled:opacity-50 whitespace-nowrap"
-                    >
-                      <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
-                      {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins'}
-                    </button>)}
+                    {adsAvailable && (
+                      <button
+                        type="button"
+                        disabled={usedDoubleCoins || runCoinsEarned <= 0}
+                        onClick={handleDoubleCoins}
+                        className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] disabled:opacity-50 whitespace-nowrap"
+                      >
+                        <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
+                        {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins'}
+                      </button>
+                    )}
 
                     <button
                       type="button"

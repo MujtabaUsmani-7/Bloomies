@@ -138,6 +138,56 @@ function readRows_(sheet) {
   return rows;
 }
 
+/** Script cache, or null when CacheService is unavailable (e.g. mocked tests). */
+function getCache_() {
+  try {
+    return CacheService.getScriptCache();
+  } catch (err) {
+    return null;
+  }
+}
+
+var ROWS_CACHE_KEY = 'rows_v1';
+var ROWS_CACHE_SECONDS = 60;
+
+/**
+ * Leaderboard reads are the expensive part (every visitor hits the Sheet).
+ * Cache the parsed rows for a minute; submits invalidate the cache so a new
+ * score shows up immediately.
+ */
+function readRowsCached_(sheet) {
+  var cache = getCache_();
+  if (cache) {
+    try {
+      var hit = cache.get(ROWS_CACHE_KEY);
+      if (hit) return JSON.parse(hit);
+    } catch (err) {
+      // Corrupt cache entry: fall through and read the sheet.
+    }
+  }
+  var rows = readRows_(sheet);
+  if (cache) {
+    try {
+      var json = JSON.stringify(rows);
+      // Apps Script cache values are capped at 100 KB.
+      if (json.length < 90000) cache.put(ROWS_CACHE_KEY, json, ROWS_CACHE_SECONDS);
+    } catch (err) {
+      // Caching is best effort only.
+    }
+  }
+  return rows;
+}
+
+function invalidateRowsCache_() {
+  var cache = getCache_();
+  if (!cache) return;
+  try {
+    cache.remove(ROWS_CACHE_KEY);
+  } catch (err) {
+    // Ignore cache errors.
+  }
+}
+
 function parseDateKey_(raw) {
   var s = String(raw || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return '';
@@ -230,7 +280,7 @@ function handleList_(params) {
   var limit = sanitizeLimit_(params.limit);
 
   var sheet = getSheet_();
-  var rows = readRows_(sheet);
+  var rows = readRowsCached_(sheet);
   var board = buildBoard_(rows, mode, date, pid, limit);
   return {
     ok: true,
@@ -256,6 +306,21 @@ function handleSubmit_(params) {
   var stage = Math.max(0, Math.min(10, Math.floor(Number(params.stage)) || 0));
   var combo = Math.max(1, Math.min(99, Math.floor(Number(params.combo)) || 1));
   var date = parseDateKey_(params.date) || todayKey_();
+
+  // Simple per-player throttle so a script can't hammer the sheet. Pid-rotating
+  // scripts can still get around it, but casual spam is blocked.
+  var throttle = getCache_();
+  if (throttle) {
+    try {
+      var throttleKey = 'submit_' + pid;
+      if (throttle.get(throttleKey)) {
+        return { ok: false, error: 'Slow down: try again in a few seconds' };
+      }
+      throttle.put(throttleKey, '1', 8);
+    } catch (err) {
+      // Throttling is best effort only.
+    }
+  }
 
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -340,6 +405,9 @@ function handleSubmit_(params) {
       boardRows.push(rows[j].key === key ? entry : rows[j]);
     }
     if (!existing) boardRows.push(entry);
+
+    // Fresh score should be visible immediately to list requests.
+    invalidateRowsCache_();
 
     pruneOldDailyRows_(sheet, boardRows, date);
 

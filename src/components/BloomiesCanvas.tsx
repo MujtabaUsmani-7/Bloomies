@@ -465,7 +465,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         const sim = simRef.current;
         if (!sim || sim.flowers.size === 0) return false;
 
-        // Target Seeds & Sprouts first; if none, target lowest stage present
+        // Target the five smallest Seeds & Sprouts; if none, the lowest stage present.
         let targets = Array.from(sim.flowers.values())
           .filter((f) => f.stage <= 1)
           .slice(0, 5);
@@ -938,6 +938,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       const activePU = propsRef.current.activePowerUp;
       if (activePU === 'sunshine') {
         const hit = findFlowerAt(pt.x, pt.y);
+        // Only early blooms can be nudged along: no buying your way to a Golden Lotus.
         if (hit && hit.stage < 5) {
           const nextStage = hit.stage + 1;
           const nextDef = FLOWER_STAGES[nextStage];

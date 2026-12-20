@@ -1,4 +1,6 @@
-# Cloudflare Workers Static Assets header rules (read at deploy time; not served).
+# Cloudflare Workers Static Assets header rules (read at deploy time; this file
+# is not served publicly). No X-Frame-Options and no CSP frame-ancestors, so the
+# game stays embeddable in the Blogger iframe.
 
 /index.html
   Cache-Control: public, max-age=0, must-revalidate
@@ -10,7 +12,7 @@
 /assets/index-*
   Cache-Control: public, max-age=31536000, immutable
 
-# Unhashed decorative images copied from src/assets
+# Unhashed decorative images copied from src/assets: keep these short-lived.
 /assets/aistudio/*
   Cache-Control: public, max-age=3600
 

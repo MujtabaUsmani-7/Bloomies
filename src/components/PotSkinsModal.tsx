@@ -10,7 +10,7 @@ interface PotSkinsModalProps {
   onBuySkin: (skinId: PotSkinId, cost: number) => void;
   onBuyPowerUp: (type: PowerUpType, cost: number) => void;
   onClaimGardenGift: () => void;
-  /** False in standalone builds without an ad SDK: hides the rewarded button. */
+  /** False in standalone builds without an ad SDK: hide the rewarded "watch ad" button. */
   canWatchAds?: boolean;
   onClose: () => void;
 }
@@ -134,13 +134,13 @@ export function PotSkinsModal({
               <h3 className="font-display text-lg font-bold text-[#4A3550]">Power-Up Supplies</h3>
               {canWatchAds && (
                 <button
-                type="button"
-                onClick={onClaimGardenGift}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#FFD93D] px-4 py-2 text-xs font-bold text-[#4A3550] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
-              >
-                <Sparkles className="h-3.5 w-3.5" />
-                Watch Ad · +50 Coins
-              </button>
+                  type="button"
+                  onClick={onClaimGardenGift}
+                  className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#FFD93D] px-4 py-2 text-xs font-bold text-[#4A3550] transition-transform hover:scale-[1.02] active:scale-[0.98] whitespace-nowrap shrink-0"
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Watch Ad · +50 Coins
+                </button>
               )}
             </div>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
