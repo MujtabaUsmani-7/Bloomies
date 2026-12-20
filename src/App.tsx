@@ -490,7 +490,7 @@ export default function App() {
     >
       {/* Top Navigation Bar — 3-Zone Contract */}
       <header className="border-b border-[#4A3550]/10 bg-white/55 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-[1160px] items-center justify-between gap-8 px-4 py-3 sm:px-6">
+        <div className="game-header-inner mx-auto flex max-w-[1160px] items-center justify-between gap-8 px-4 py-3 sm:px-6">
           {/* Zone 1: Single Brand Wordmark */}
           <button
             type="button"
@@ -560,32 +560,32 @@ export default function App() {
       </header>
 
       {/* Main Game Workspace */}
-      <main className="mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:py-6">
+      <main className="game-main mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:py-6">
         {/* Left / Center Focal Anchor: Playfield Column */}
-        <section className="mx-auto flex w-full max-w-[440px] flex-col items-center">
+        <section className="play-column flex w-full flex-col items-center">
           {/* Compact Top Play HUD */}
-          <div className="mb-3 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#4A3550]/10 bg-white/80 px-4 py-2.5 shadow-xs">
+          <div className="play-hud mb-3 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#4A3550]/10 bg-white/80 px-4 py-2.5 shadow-xs">
             <div>
               <div className="text-[11px] font-semibold text-[#4A3550]/60">
                 {mode === 'daily' ? 'Daily Score' : 'Score'}
               </div>
-              <div className="font-mono text-2xl font-bold leading-tight text-[#4A3550] tabular-nums">
+              <div className="play-hud-score font-mono text-2xl font-bold leading-tight text-[#4A3550] tabular-nums">
                 {hud.score.toLocaleString()}
               </div>
             </div>
 
-            <div className="h-8 w-px bg-[#4A3550]/10" />
+            <div className="play-hud-divider h-8 w-px bg-[#4A3550]/10" />
 
-            <div>
+            <div className="play-hud-best">
               <div className="text-[11px] font-semibold text-[#4A3550]/60">
                 {mode === 'daily' ? 'Daily Best' : 'Best'}
               </div>
-              <div className="font-mono text-lg font-bold leading-tight text-[#4A3550]/85 tabular-nums">
+              <div className="play-hud-best-value font-mono text-lg font-bold leading-tight text-[#4A3550]/85 tabular-nums">
                 {currentBest.toLocaleString()}
               </div>
             </div>
 
-            <div className="h-8 w-px bg-[#4A3550]/10" />
+            <div className="play-hud-divider h-8 w-px bg-[#4A3550]/10" />
 
             <div className="flex items-center gap-2">
               <div className="text-right">
@@ -609,7 +609,7 @@ export default function App() {
           )}
 
           {/* Physics Canvas + State Overlays */}
-          <div className="relative w-full max-w-[420px]">
+          <div className="playfield-frame play-fit">
             <BloomiesCanvas
               ref={canvasRef}
               gameState={gameState}
@@ -636,22 +636,22 @@ export default function App() {
 
             {/* Title Menu Overlay — scrolls inside the playfield on very short screens */}
             {gameState === 'TITLE_MENU' && (
-              <div className="absolute inset-0 flex flex-col overflow-y-auto rounded-3xl bg-[#FFF8F2]/92 p-4 text-center backdrop-blur-xs sm:p-6">
+              <div className="title-overlay absolute inset-0 flex flex-col overflow-y-auto rounded-3xl bg-[#FFF8F2]/92 p-4 text-center backdrop-blur-xs sm:p-6">
                 <div className="m-auto flex w-full flex-col items-center">
                   <div className="animate-gentle-float mb-3">
-                    <FlowerThumbnail stage={10} size={96} />
+                    <FlowerThumbnail stage={10} size={96} className="title-logo" />
                   </div>
-                  <h1 className="font-display text-3xl font-extrabold text-[#4A3550]">
+                  <h1 className="title-heading font-display text-3xl font-extrabold text-[#4A3550]">
                     Grow the Golden Lotus
                   </h1>
-                  <p className="mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
+                  <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
                     Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without overflowing the pot for 3 seconds.
                   </p>
-                  <p className="mt-1.5 hidden text-[11px] font-semibold text-[#4A3550]/60 sm:block">
+                  <p className="title-kbd-hint mt-1.5 hidden text-[11px] font-semibold text-[#4A3550]/60 sm:block">
                     Keyboard: ← → to aim · Space to drop · P to pause
                   </p>
 
-                  <div className="mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
+                  <div className="title-actions mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
                     <button
                       type="button"
                       onClick={() => startNewRun('classic')}
@@ -670,7 +670,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-[#4A3550]/70 sm:mt-6">
+                  <div className="title-links mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-[#4A3550]/70 sm:mt-6">
                     <button
                       type="button"
                       onClick={() => setShowCollection(true)}
@@ -844,7 +844,7 @@ export default function App() {
           </div>
 
           {/* Power-Up Dock & Quick Controls */}
-          <div className="mt-3 grid w-full max-w-[420px] grid-cols-3 gap-2.5">
+          <div className="play-dock mt-3 grid w-full max-w-[420px] grid-cols-3 gap-2.5">
             {(['rain', 'bee', 'sunshine'] as PowerUpType[]).map((key) => {
               const count = progress.powerUps[key];
               const isActive = activePowerUp === key;
@@ -855,16 +855,16 @@ export default function App() {
                   type="button"
                   onClick={() => handleTriggerPowerUp(key)}
                   disabled={gameState !== 'PLAYING'}
-                  className={`flex min-h-[54px] flex-col items-center justify-center rounded-2xl border px-2 py-2 text-center transition-all sm:flex-row sm:items-center sm:justify-start sm:gap-2 sm:px-3 sm:text-left ${
+                  className={`play-dock-btn flex min-h-[54px] flex-col items-center justify-center rounded-2xl border px-2 py-2 text-center transition-all sm:flex-row sm:items-center sm:justify-start sm:gap-2 sm:px-3 sm:text-left ${
                     isActive
                       ? 'border-[#FF7EB6] bg-[#FFF0F6] shadow-sm'
                       : 'border-[#4A3550]/10 bg-white/85 hover:bg-white'
                   } disabled:opacity-50`}
                   title={POWER_UP_META[key].instruction}
                 >
-                  <div className="flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:gap-2">
+                  <div className="play-dock-body flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:gap-2">
                     <div
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl sm:h-8 sm:w-8 ${
+                      className={`play-dock-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-xl sm:h-8 sm:w-8 ${
                         key === 'rain'
                           ? 'bg-[#8EC9FF]/35 text-[#256D9E]'
                           : key === 'bee'
@@ -889,7 +889,7 @@ export default function App() {
           </div>
 
           {/* Mobile / tablet Action Bar (shown while the top nav links are hidden) */}
-          <div className="mt-3 flex w-full max-w-[420px] items-center justify-between gap-2 lg:hidden">
+          <div className="play-actionbar mt-3 flex w-full max-w-[420px] items-center justify-between gap-2 lg:hidden">
             <button
               type="button"
               onClick={() => setShowCollection(true)}
@@ -926,7 +926,7 @@ export default function App() {
         </section>
 
         {/* Right Column: Garden Studio Companion Panel */}
-        <aside className="mx-auto flex w-full max-w-[440px] flex-col gap-4 lg:mx-0 lg:w-[360px]">
+        <aside className="mx-auto flex w-full max-w-[420px] flex-col gap-4 lg:mx-0 lg:w-[360px]">
           {/* Mode, Coins & Audio Utility Card */}
           <div className="rounded-3xl border border-[#4A3550]/10 bg-white/75 p-5 shadow-xs">
             <div className="flex items-center justify-between gap-2">

@@ -67,6 +67,83 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Keep the whole play column (HUD, pot, power-up dock, action bar) visible
+   without page scrolling on short screens. The pot keeps its 420:600 shape:
+   its width is the smallest of its natural size, the available width, and the
+   width whose height still fits the viewport below the HUD/dock/action bar.
+   Portrait / single column reserves room for the HUD, dock and action bar. */
+.play-fit {
+  width: min(420px, 100%, max(160px, calc((100dvh - 330px) * 0.7)));
+}
+@media (min-width: 1024px) {
+  /* Two-column layout: no action bar, tighter page padding. */
+  .play-fit {
+    width: min(420px, 100%, max(160px, calc((100dvh - 270px) * 0.7)));
+  }
+}
+
+.playfield-frame {
+  position: relative;
+  aspect-ratio: 420 / 600;
+  container-type: size;
+}
+
+/* The title screen was designed for the full 420x600 pot. When the frame is
+   shorter, compact its content so every button stays reachable without
+   scrolling inside the overlay. */
+@container (max-height: 540px) {
+  .title-overlay {
+    padding: 0.75rem;
+  }
+  .title-overlay .title-logo {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .title-overlay .title-heading {
+    font-size: 1.35rem;
+    line-height: 1.25;
+  }
+  .title-overlay .title-desc,
+  .title-overlay .title-kbd-hint {
+    display: none;
+  }
+  .title-overlay .title-actions {
+    margin-top: 0.75rem;
+    gap: 0.5rem;
+  }
+  .title-overlay .title-actions button {
+    min-height: 40px;
+    padding-top: 0.5rem;
+    padding-bottom: 0.5rem;
+    font-size: 0.875rem;
+  }
+  .title-overlay .title-links {
+    margin-top: 0.25rem;
+  }
+  .title-overlay .title-links button {
+    min-height: 32px;
+    padding-top: 0.25rem;
+    padding-bottom: 0.25rem;
+  }
+}
+@container (max-height: 380px) {
+  .title-overlay .title-logo {
+    display: none;
+  }
+  .title-overlay .title-heading {
+    font-size: 1.15rem;
+  }
+}
+@container (max-height: 300px) {
+  /* Tiny frames: the dock / action bar below already expose these menus. */
+  .title-overlay .title-links {
+    display: none;
+  }
+  .title-overlay .title-actions {
+    margin-top: 0.5rem;
+  }
+}
+
 @keyframes gentle-float {
   0%, 100% {
     transform: translateY(0px);

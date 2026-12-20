@@ -1052,6 +1052,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          style={{ width: '100%', height: 'auto' }}
           className="block w-full max-w-[420px] aspect-[420/600] rounded-3xl touch-none cursor-crosshair"
           aria-label="Bloomies garden pot playfield"
         />
