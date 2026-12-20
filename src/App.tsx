@@ -733,17 +733,19 @@ export default function App() {
 
             {/* Game Over Modal Overlay — scrolls inside the playfield on short screens */}
             {gameState === 'GAME_OVER' && (
-              <div className="absolute inset-0 flex flex-col overflow-y-auto rounded-3xl bg-[#FFF8F2]/95 p-4 text-center backdrop-blur-xs sm:p-6">
+              <div className="gameover-overlay absolute inset-0 flex flex-col overflow-y-auto overflow-x-hidden rounded-3xl bg-[#FFF8F2]/95 p-4 text-center backdrop-blur-xs sm:p-6">
                 <div className="m-auto flex w-full flex-col items-center">
-                  <FlowerThumbnail stage={hud.highestStage} size={82} />
-                  <h2 className="mt-2 font-display text-2xl font-extrabold text-[#4A3550]">
+                  <div className="gameover-flower">
+                    <FlowerThumbnail stage={hud.highestStage} size={82} />
+                  </div>
+                  <h2 className="gameover-title mt-2 font-display text-2xl font-extrabold text-[#4A3550]">
                     Pot Overflowed!
                   </h2>
-                  <p className="mt-0.5 text-xs font-semibold text-[#4A3550]/70">
+                  <p className="gameover-sub mt-0.5 text-xs font-semibold text-[#4A3550]/70">
                     Highest Bloom: {highestFlowerThisRun.name} · Max Combo: x{hud.maxCombo}
                   </p>
 
-                  <div className="mt-4 grid w-full max-w-[280px] grid-cols-2 gap-3 rounded-2xl border border-[#4A3550]/10 bg-white p-3.5">
+                  <div className="gameover-score mt-4 grid w-full max-w-[280px] grid-cols-2 gap-3 rounded-2xl border border-[#4A3550]/10 bg-white p-3.5">
                     <div>
                       <div className="text-[11px] font-semibold text-[#4A3550]/60">Final Score</div>
                       <div className="font-mono text-xl font-bold text-[#4A3550] tabular-nums">
@@ -759,7 +761,7 @@ export default function App() {
                   </div>
 
                   {lastRun && (
-                    <div className="mt-3 w-full max-w-[280px] rounded-2xl border border-[#4A3550]/10 bg-white/85 px-3 py-2 text-left">
+                    <div className="gameover-runinfo mt-3 w-full max-w-[280px] rounded-2xl border border-[#4A3550]/10 bg-white/85 px-3 py-2 text-left">
                       <div className="flex items-center justify-between gap-2">
                         <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[#4A3550]">
                           <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D99B00]" />
@@ -788,7 +790,7 @@ export default function App() {
                     </div>
                   )}
 
-                  <div className="mt-4 flex w-full max-w-[280px] flex-col gap-2">
+                  <div className="gameover-actions mt-4 flex w-full max-w-[280px] flex-col gap-2">
                     {!usedSecondChance && (
                       <button
                         type="button"
@@ -800,7 +802,7 @@ export default function App() {
                       </button>
                     )}
 
-                    <div className="flex flex-col gap-2 min-[400px]:flex-row">
+                    <div className="flex flex-col flex-wrap gap-2 min-[400px]:flex-row">
                       <button
                         type="button"
                         onClick={() => setShowShare(true)}
@@ -844,7 +846,7 @@ export default function App() {
           </div>
 
           {/* Power-Up Dock & Quick Controls */}
-          <div className="play-dock mt-3 grid w-full max-w-[420px] grid-cols-3 gap-2.5">
+          <div className={`play-dock mt-3 grid w-full max-w-[420px] grid-cols-3 gap-2.5${gameState === 'GAME_OVER' ? ' hidden' : ''}`}>
             {(['rain', 'bee', 'sunshine'] as PowerUpType[]).map((key) => {
               const count = progress.powerUps[key];
               const isActive = activePowerUp === key;
