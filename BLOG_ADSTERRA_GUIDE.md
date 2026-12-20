@@ -76,7 +76,14 @@ the contents of `dist-itch/` (identical to the files inside `bloomies-itch.zip`)
 no portal SDKs and loads `config.js`, so it works anywhere and can use the shared
 leaderboard.
 
-### Option A — Netlify Drop (fastest, ~2 minutes)
+### Current host
+
+The game now runs on Cloudflare Workers Static Assets:
+`https://bloomies.mujtbausmani56.workers.dev/`
+(deployed from the repo via `wrangler.jsonc`; see the deploy settings in
+`wrangler.jsonc`). The options below are alternative hosts you can still use.
+
+### Option A — Netlify Drop (alternative, ~2 minutes)
 
 1. Make sure `bloomies-itch.zip` is freshly built (`npm run build:all` in the project —
    `bloomies-itch.zip` and `dist-itch/` are both regenerated).
