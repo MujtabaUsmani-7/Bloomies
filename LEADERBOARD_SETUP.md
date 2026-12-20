@@ -112,19 +112,9 @@ The neutral build (the one for **itch.io, your blog iframe, or any static host**
 files inside `bloomies-itch.zip` / `dist-itch/`) loads `config.js` before the game code.
 The CrazyGames and Poki builds do **not** load `config.js`.
 
-Pick one of these (in priority order):
+Use a trusted endpoint only. URL overrides are disabled because the fallback loads a script.
 
-1. **Per-page override (quickest, no rebuild)** — append the endpoint to the game URL:
-
-   ```
-   https://your-game-host.example/?lb=https://script.google.com/macros/s/AKfycb.../exec
-   ```
-
-   The `?lb=` value wins over `config.js`. This is handy for the blog iframe URL too.
-   Only `https://` endpoints are accepted (plus `http://localhost` / `http://127.0.0.1`
-   for local testing).
-
-2. **Edit `config.js` on your host (no rebuild)** — open the deployed `config.js` and set:
+**Edit `config.js` on your host (no rebuild)** — open the deployed `config.js` and set:
 
    ```js
    window.BLOOMIES_CONFIG = {

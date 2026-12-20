@@ -7,8 +7,7 @@
  *
  * Set this to your deployed Google Apps Script Web App URL (see
  * LEADERBOARD_SETUP.md). You can edit this file directly on your static host
- * (Cloudflare Workers / any static host) without rebuilding, or override it for one page
- * load by adding ?lb=https://... to the game URL.
+ * (Cloudflare Workers / any static host) without rebuilding.
  */
 window.BLOOMIES_CONFIG = {
   leaderboardUrl:

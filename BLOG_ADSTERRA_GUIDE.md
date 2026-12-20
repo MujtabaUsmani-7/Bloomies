@@ -116,20 +116,14 @@ You already have `https://mujtabausmani-7.itch.io/bloomies` live. Note that on i
 the game runs inside **itch’s own iframe player**, so:
 - Do **not** use the itch player as the iframe source for your blog ad page if you want
   to keep ad traffic clean and the leaderboard easy to configure — use Option A/B so you
-  control the URL and can add `?lb=`.
+  control the URL and config.js.
 - For the global leaderboard on the itch.io copy itself, set `leaderboardUrl` in
   `public/config.js`, run `npm run build:all`, and upload the new `bloomies-itch.zip`
   (see `LEADERBOARD_SETUP.md`, Step 4).
 
 ### Configure the shared leaderboard (optional at this stage)
 
-Once your Apps Script endpoint exists (`LEADERBOARD_SETUP.md`), either:
-
-- edit `config.js` on the host and set `leaderboardUrl: 'https://script.google.com/macros/s/…/exec'`, **or**
-- append the endpoint to the game URL in the embed snippet:
-  `https://bloomies-game.netlify.app/?lb=https://script.google.com/macros/s/…/exec`
-
-The `?lb=` form is the easiest because it doesn’t require editing the hosted files.
+Configure the endpoint in public/config.js before building. Query string overrides are disabled.
 
 ---
 
@@ -295,7 +289,6 @@ explaining the steps, the embed markup, and an ad-slot wrapper. Only the part be
 2. Replace every `__BLOOMIES_GAME_URL__` with your hosted game URL. Keep the trailing
    slash. Examples:
    - `https://bloomies-game.netlify.app/`
-   - `https://bloomies-game.netlify.app/?lb=https://script.google.com/macros/s/AKfycb…/exec`
      (enables the shared leaderboard via query parameter)
 3. Choose the ad slots:
    - **Simplest:** paste a **300×250** Adsterra banner code into the top slot and another
@@ -367,7 +360,7 @@ Adsterra’s publisher rules that matter most for this setup:
 - [ ] Game uploaded to Netlify Drop / GitHub Pages; URL opens over HTTPS and shows the game
       title screen.
 - [ ] (Optional) Shared leaderboard configured — either `leaderboardUrl` in the hosted
-      `config.js` or `?lb=<Apps Script /exec URL>` on the game URL. Play one Classic run and
+      `config.js`. Play one Classic run and
       see “Posted! Global rank #N”.
 
 **Blog before applying to Adsterra**

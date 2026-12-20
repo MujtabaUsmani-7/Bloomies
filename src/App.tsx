@@ -188,7 +188,14 @@ export default function App() {
 
   const startNewRun = useCallback(
     async (targetMode: GameMode, allowInterstitial = false) => {
-      if (allowInterstitial && !progress.adsRemoved && progress.gameOversSinceAd >= 3) {
+      // Notify only the approved host. Gameplay never waits for a response.
+      if (!progress.adsRemoved && window.location.origin === 'https://bloomies.mustacreations.workers.dev' && window.parent !== window) {
+        window.parent.postMessage(
+          { type: 'bloomies:round', phase: allowInterstitial ? 'replay' : 'start' },
+          'https://bloomiesgarden.blogspot.com'
+        );
+      }
+      if (adsAvailable && allowInterstitial && !progress.adsRemoved && progress.gameOversSinceAd >= 3) {
         await portalAds.showInterstitialAd();
         setProgress((prev) => ({ ...prev, gameOversSinceAd: 0 }));
       }
@@ -207,7 +214,7 @@ export default function App() {
       canvasRef.current?.resetRun(targetMode);
       setGameState('PLAYING');
     },
-    [progress.adsRemoved, progress.gameOversSinceAd, todayKey]
+    [adsAvailable, progress.adsRemoved, progress.gameOversSinceAd, todayKey]
   );
 
   const handleFlowerDiscovered = useCallback(

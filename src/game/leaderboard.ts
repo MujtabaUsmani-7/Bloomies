@@ -74,20 +74,9 @@ export function normalizeEndpoint(raw: unknown): string {
   }
 }
 
-/**
- * Resolves the leaderboard backend URL:
- * 1. `?lb=https://...` query parameter (lets the blog iframe enable the global board without rebuilding)
- * 2. `window.BLOOMIES_CONFIG.leaderboardUrl` from `/config.js`
- * 3. empty string → device-only leaderboard
- */
+// Only deployment-controlled configuration may select a JSONP script source.
 export function getLeaderboardEndpoint(): string {
   if (typeof window === 'undefined') return '';
-  try {
-    const fromQuery = normalizeEndpoint(new URLSearchParams(window.location.search).get('lb'));
-    if (fromQuery) return fromQuery;
-  } catch {
-    // Ignore malformed query strings
-  }
   return normalizeEndpoint(window.BLOOMIES_CONFIG?.leaderboardUrl);
 }
 

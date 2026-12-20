@@ -174,45 +174,6 @@ class PortalAdService {
     });
   }
 
-  private runStandalonePreview(
-    kind: 'rewarded' | 'interstitial',
-    placementLabel: string,
-    durationSec: number
-  ): Promise<boolean> {
-    return new Promise((resolve) => {
-      let remaining = durationSec;
-      // Standalone demo break: mute the game while our simulated break is on screen.
-      soundEngine.setAdMuted(true);
-      this.previewListener?.({
-        active: true,
-        kind,
-        placementLabel,
-        secondsLeft: remaining,
-      });
-
-      const interval = window.setInterval(() => {
-        remaining -= 1;
-        if (remaining <= 0) {
-          window.clearInterval(interval);
-          this.previewListener?.({
-            active: false,
-            kind,
-            placementLabel,
-            secondsLeft: 0,
-          });
-          resolve(true);
-        } else {
-          this.previewListener?.({
-            active: true,
-            kind,
-            placementLabel,
-            secondsLeft: remaining,
-          });
-        }
-      }, 1000);
-    });
-  }
-
   public async showRewardedAd(placement: RewardPlacement): Promise<boolean> {
     if (this.adInFlight) return false;
     this.adInFlight = true;
@@ -245,8 +206,6 @@ class PortalAdService {
             adError: () => resolve(false),
           });
         });
-      } else {
-        rewarded = await this.runStandalonePreview('rewarded', labels[placement], 3);
       }
     } catch {
       rewarded = false;
@@ -283,8 +242,6 @@ class PortalAdService {
             adError: () => resolve(),
           });
         });
-      } else {
-        await this.runStandalonePreview('interstitial', 'Between-Round Garden Break', 2);
       }
     } catch {
       // Never block restart if an ad fails to fill
