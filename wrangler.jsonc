@@ -1,0 +1,12 @@
+{
+  // Cloudflare Workers Static Assets (assets-only: no Worker script, no "main").
+  // Deploys the neutral / standalone web build from dist-itch/.
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "bloomies",
+  "compatibility_date": "2026-12-20",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist-itch",
+    "not_found_handling": "single-page-application"
+  }
+}
