@@ -1,0 +1,18 @@
+# Cloudflare Workers Static Assets header rules (read at deploy time; not served).
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/config.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+# Hashed Vite bundles (index-<hash>.js / .css)
+/assets/index-*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Unhashed decorative images copied from src/assets
+/assets/aistudio/*
+  Cache-Control: public, max-age=3600
+
+/fonts/*
+  Cache-Control: public, max-age=604800
