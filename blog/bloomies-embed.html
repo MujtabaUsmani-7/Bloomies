@@ -1,0 +1,182 @@
+<!--
+  ============================================================================
+  BLOOMIES — BLOG EMBED SNIPPET (for a blog post / page body)
+  ============================================================================
+  How to use:
+    1. Host the neutral game build (the contents of dist-itch/, i.e. the
+       files inside bloomies-itch.zip) on a static host that gives you an
+       HTTPS URL — Netlify Drop (app.netlify.com/drop) is the quickest, or
+       GitHub Pages. Example: https://bloomies-game.netlify.app/
+    2. Replace every __BLOOMIES_GAME_URL__ below with that HTTPS URL
+       (keep the trailing slash). To turn on the shared global leaderboard,
+       either set leaderboardUrl in the deployed config.js, or append
+       ?lb=https://script.google.com/macros/s/YOUR_DEPLOYMENT_ID/exec
+       to the iframe src URL (and the two links below).
+    3. Blogger: create/edit the post -> switch the editor from "Compose"
+       to "HTML" view (pencil / three-dot menu) -> paste everything between
+       the two "PASTE FROM HERE" markers -> Publish.
+       WordPress: add a "Custom HTML" block and paste the same block.
+    4. Adsterra ad slots are marked with comments. Paste each Adsterra code
+       where the matching comment is. Adsterra codes MUST stay on the blog
+       page (outside the iframe) — Adsterra does not accept traffic or ad
+       impressions generated inside iframes.
+  ============================================================================
+-->
+
+<!-- ======================== PASTE FROM HERE ======================== -->
+<div class="bloomies-embed">
+
+  <!-- Ad slot (above the game): 300x250 Medium Rectangle works on phones and
+       desktops. Alternatively put a 728x90 desktop banner in
+       .bloomies-ad-desktop and a 320x50 mobile banner in .bloomies-ad-mobile.
+       >>> PASTE YOUR ADSTERRA BANNER CODE INSIDE THE SLOT BELOW <<< -->
+  <div class="bloomies-ad bloomies-ad-top">
+    <!-- ADSTERRA TOP BANNER CODE GOES HERE -->
+  </div>
+  <!-- Optional responsive pair instead of the single slot above:
+  <div class="bloomies-ad bloomies-ad-desktop">728x90 ADSTERRA CODE HERE</div>
+  <div class="bloomies-ad bloomies-ad-mobile">320x50 ADSTERRA CODE HERE</div>
+  -->
+
+  <div class="bloomies-stage">
+    <iframe
+      src="__BLOOMIES_GAME_URL__"
+      title="Bloomies — drop, merge and grow your garden puzzle game"
+      loading="lazy"
+      allow="fullscreen; autoplay; clipboard-write"
+      allowfullscreen
+    ></iframe>
+  </div>
+
+  <div class="bloomies-actions">
+    <button type="button" class="bloomies-btn bloomies-btn-primary" onclick="bloomiesFullscreen(this)">
+      Play Bloomies full screen
+    </button>
+    <a class="bloomies-btn" href="__BLOOMIES_GAME_URL__" target="_blank" rel="noopener">
+      Open in a new tab
+    </a>
+  </div>
+
+  <p class="bloomies-note">
+    Tip: drag to aim and release to drop — or use the arrow keys and Space. If the game
+    doesn’t load here, <a href="__BLOOMIES_GAME_URL__" target="_blank" rel="noopener">open Bloomies in a new tab</a>.
+  </p>
+
+  <!-- Ad slot (below the game): 300x250 Medium Rectangle.
+       >>> PASTE YOUR ADSTERRA BANNER CODE INSIDE THE SLOT BELOW <<< -->
+  <div class="bloomies-ad bloomies-ad-bottom">
+    <!-- ADSTERRA BOTTOM BANNER CODE GOES HERE -->
+  </div>
+
+  <!--
+    SOCIAL BAR code: do NOT paste it here. Add it once to the blog THEME, right
+    before the closing </body> tag (Blogger: Layout > Add a Gadget >
+    HTML/JavaScript works too; see BLOG_ADSTERRA_GUIDE.md).
+    POPUNDER code: add it once to the blog THEME right before </head>.
+    Never put Adsterra codes inside the game's iframe or in the game build.
+  -->
+</div>
+
+<style>
+  .bloomies-embed {
+    max-width: 720px;
+    margin: 0 auto;
+    text-align: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .bloomies-embed .bloomies-stage {
+    position: relative;
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto;
+    /* Tall enough to show the whole play column (header, scoreboard, pot, power-up
+       dock and action bar) without scrolling inside the iframe. On phones the height
+       scales with the viewport so the pot keeps its 420:600 shape. */
+    height: 910px;
+    border-radius: 24px;
+    overflow: hidden;
+    background: #fff8f2;
+    box-shadow: 0 12px 32px rgba(74, 53, 80, 0.16);
+  }
+  @media (max-width: 456px) {
+    .bloomies-embed .bloomies-stage {
+      /* outer viewport width minus typical 8px body margins; scales with the pot */
+      height: calc(100vw * 1.4286 + 258px);
+    }
+  }
+  .bloomies-embed .bloomies-stage iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    display: block;
+  }
+  .bloomies-embed .bloomies-stage:fullscreen {
+    max-width: none;
+    width: 100vw;
+    height: 100vh;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fff1e6 0%, #dff5ea 100%);
+  }
+  .bloomies-embed .bloomies-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px auto 0;
+    max-width: 440px;
+  }
+  .bloomies-embed .bloomies-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    border-radius: 14px;
+    border: 1px solid rgba(74, 53, 80, 0.16);
+    background: #ffffff;
+    color: #4a3550;
+    font-size: 14px;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .bloomies-embed .bloomies-btn-primary {
+    background: #ff7eb6;
+    border-color: transparent;
+  }
+  .bloomies-embed .bloomies-note {
+    margin: 10px auto 0;
+    max-width: 440px;
+    color: #6b5a70;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .bloomies-embed .bloomies-note a { color: #a8205a; }
+  .bloomies-embed .bloomies-ad {
+    margin: 16px auto;
+    text-align: center;
+    overflow: hidden;
+  }
+  .bloomies-embed .bloomies-ad-top { margin-top: 0; }
+  .bloomies-embed .bloomies-ad-mobile { display: none; }
+  @media (max-width: 760px) {
+    .bloomies-embed .bloomies-ad-desktop { display: none; }
+    .bloomies-embed .bloomies-ad-mobile { display: block; }
+  }
+</style>
+
+<script>
+  // Expands the game iframe to full screen. Falls back to opening the game in a new tab.
+  function bloomiesFullscreen(button) {
+    var stage = button.closest('.bloomies-embed').querySelector('.bloomies-stage');
+    if (stage && stage.requestFullscreen) {
+      stage.requestFullscreen().catch(function () {});
+      return;
+    }
+    var frame = stage && stage.querySelector('iframe');
+    if (frame) window.open(frame.src, '_blank', 'noopener');
+  }
+</script>
+<!-- ========================= PASTE TO HERE ========================= -->

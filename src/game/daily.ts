@@ -46,7 +46,7 @@ export function pickDropStage(rng: () => number, dropIndex: number, highestStage
     return 2;
   }
 
-  // Unlock Daisy in dropper once player reaches Bud or drop 6+
+  // Next drops / until the player has grown a Jasmine (stage 5): slowly introduce Daisy
   if (dropIndex < 14 && highestStageReached < 5) {
     if (r < 0.36) return 0;
     if (r < 0.68) return 1;
@@ -54,10 +54,20 @@ export function pickDropStage(rng: () => number, dropIndex: number, highestStage
     return 3;
   }
 
-  // Full early pool (Seed .. Marigold)
-  if (r < 0.30) return 0; // Seed
-  if (r < 0.58) return 1; // Sprout
-  if (r < 0.80) return 2; // Bud
-  if (r < 0.93) return 3; // Daisy
+  // Mid-game (up to Rose): full Seed .. Marigold pool
+  if (highestStageReached < 7) {
+    if (r < 0.30) return 0; // Seed
+    if (r < 0.58) return 1; // Sprout
+    if (r < 0.80) return 2; // Bud
+    if (r < 0.93) return 3; // Daisy
+    return 4; // Marigold
+  }
+
+  // Late-game (Rose and beyond): ease off tiny Seeds so the pot stays playable
+  // while chasing Sunflower, Lotus and the Golden Lotus.
+  if (r < 0.21) return 0; // Seed
+  if (r < 0.48) return 1; // Sprout
+  if (r < 0.75) return 2; // Bud
+  if (r < 0.91) return 3; // Daisy
   return 4; // Marigold
 }

@@ -62,6 +62,8 @@ interface BloomiesCanvasProps {
   gameState: GameState;
   mode: GameMode;
   skin: PotSkinDef;
+  /** Freezes physics, timers and input without changing the visible game state (used while modals/ads are open). */
+  paused?: boolean;
   activePowerUp: PowerUpType | null;
   onCancelPowerUp: () => void;
   onConsumePowerUp: (type: PowerUpType) => void;
@@ -76,6 +78,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       gameState,
       mode,
       skin,
+      paused = false,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -92,6 +95,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       gameState,
       mode,
       skin,
+      paused,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -103,6 +107,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       gameState,
       mode,
       skin,
+      paused,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -551,7 +556,13 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         const sim = simRef.current;
         if (!sim) return;
 
-        const { gameState: curState, skin: curSkin, activePowerUp: curPowerUp } = propsRef.current;
+        const {
+          gameState: curState,
+          skin: curSkin,
+          activePowerUp: curPowerUp,
+          paused: curPaused,
+        } = propsRef.current;
+        const runActive = curState === 'PLAYING' && !curPaused;
 
         // Resize canvas cleanly for Retina DPR
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -562,8 +573,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           canvas.height = targetH;
         }
 
-        // Step physics only while PLAYING
-        if (curState === 'PLAYING' && !sim.gameOverTriggered) {
+        // Step physics only while PLAYING and not covered by a modal / ad break
+        if (runActive && !sim.gameOverTriggered) {
           Matter.Engine.update(sim.engine, dtMs);
 
           // Resolve queued merges outside Matter step
@@ -615,47 +626,49 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           }
         }
 
-        // Update squish springs, particles, callouts, shake
-        sim.flowers.forEach((f) => {
-          const k = 0.18;
-          const damp = 0.72;
-          f.squishVelX = (f.squishVelX + (1 - f.squishX) * k) * damp;
-          f.squishVelY = (f.squishVelY + (1 - f.squishY) * k) * damp;
-          f.squishX += f.squishVelX;
-          f.squishY += f.squishVelY;
-        });
+        // Update squish springs, particles, callouts, shake (frozen with the physics while paused)
+        if (!curPaused) {
+          sim.flowers.forEach((f) => {
+            const k = 0.18;
+            const damp = 0.72;
+            f.squishVelX = (f.squishVelX + (1 - f.squishX) * k) * damp;
+            f.squishVelY = (f.squishVelY + (1 - f.squishY) * k) * damp;
+            f.squishX += f.squishVelX;
+            f.squishY += f.squishVelY;
+          });
 
-        for (let i = sim.particles.length - 1; i >= 0; i--) {
-          const p = sim.particles[i];
-          p.life += dtMs;
-          if (p.life >= p.maxLife) {
-            sim.particles.splice(i, 1);
-            continue;
+          for (let i = sim.particles.length - 1; i >= 0; i--) {
+            const p = sim.particles[i];
+            p.life += dtMs;
+            if (p.life >= p.maxLife) {
+              sim.particles.splice(i, 1);
+              continue;
+            }
+            const t = p.life / p.maxLife;
+            if (p.kind === 'ring') {
+              p.size += dtMs * 0.16;
+              p.alpha = 1 - t;
+            } else {
+              p.x += p.vx;
+              p.y += p.vy;
+              if (p.kind === 'petal') p.vy += 0.08;
+              p.rot += p.vRot;
+              p.alpha = 1 - t;
+            }
           }
-          const t = p.life / p.maxLife;
-          if (p.kind === 'ring') {
-            p.size += dtMs * 0.16;
-            p.alpha = 1 - t;
-          } else {
-            p.x += p.vx;
-            p.y += p.vy;
-            if (p.kind === 'petal') p.vy += 0.08;
-            p.rot += p.vRot;
-            p.alpha = 1 - t;
+
+          for (let i = sim.callouts.length - 1; i >= 0; i--) {
+            const c = sim.callouts[i];
+            c.life += dtMs;
+            c.y -= dtMs * 0.032;
+            if (c.life >= c.maxLife) {
+              sim.callouts.splice(i, 1);
+            }
           }
+
+          sim.shakeIntensity *= 0.85;
+          if (sim.shakeIntensity < 0.15) sim.shakeIntensity = 0;
         }
-
-        for (let i = sim.callouts.length - 1; i >= 0; i--) {
-          const c = sim.callouts[i];
-          c.life += dtMs;
-          c.y -= dtMs * 0.032;
-          if (c.life >= c.maxLife) {
-            sim.callouts.splice(i, 1);
-          }
-        }
-
-        sim.shakeIntensity *= 0.85;
-        if (sim.shakeIntensity < 0.15) sim.shakeIntensity = 0;
 
         // Periodic HUD sync for danger countdown
         hudAccumulator += dtMs;
@@ -680,7 +693,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         drawPotAndBackdrop(ctx, curSkin, sim.dangerSeconds / OVERFLOW_LIMIT_SECONDS, now);
 
         // 2. Dropper aim guide & hovering flower
-        if (curState === 'PLAYING' && !curPowerUp) {
+        if (runActive && !curPowerUp) {
           const dropDef = FLOWER_STAGES[sim.currentStage];
           const minX = POT_WALL_THICKNESS + dropDef.radius + 4;
           const maxX = PLAYFIELD_WIDTH - POT_WALL_THICKNESS - dropDef.radius - 4;
@@ -783,7 +796,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         }
 
         // 6. Danger countdown pill inside top rim if overflowing
-        if (sim.dangerSeconds > 0.25 && curState === 'PLAYING') {
+        if (sim.dangerSeconds > 0.25 && runActive) {
           const rem = Math.max(0, OVERFLOW_LIMIT_SECONDS - sim.dangerSeconds);
           ctx.save();
           ctx.fillStyle = 'rgba(214, 40, 75, 0.92)';
@@ -833,7 +846,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
     const dropCurrentFlower = (targetX: number) => {
       const sim = simRef.current;
-      if (!sim || propsRef.current.gameState !== 'PLAYING' || sim.gameOverTriggered) return;
+      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
 
       const now = performance.now();
       if (now - sim.lastDropAt < 360) return;
@@ -859,16 +872,62 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       pushHud();
     };
 
+    // Keyboard play: Left/Right aim (Shift = fine), Space / Down / Enter drops.
+    useEffect(() => {
+      const handleKeyDown = (event: KeyboardEvent) => {
+        const sim = simRef.current;
+        if (!sim) return;
+        const {
+          gameState: curState,
+          paused: curPaused,
+          activePowerUp: curPowerUp,
+        } = propsRef.current;
+        if (curState !== 'PLAYING' || curPaused) return;
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+
+        const target = event.target as HTMLElement | null;
+        const tag = target?.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+          return;
+        }
+
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          const step = event.shiftKey ? 8 : 26;
+          const dir = event.key === 'ArrowLeft' ? -1 : 1;
+          sim.aimX = Math.max(
+            POT_WALL_THICKNESS + 20,
+            Math.min(PLAYFIELD_WIDTH - POT_WALL_THICKNESS - 20, sim.aimX + dir * step)
+          );
+          return;
+        }
+
+        if (
+          !curPowerUp &&
+          !event.repeat &&
+          (event.key === ' ' || event.key === 'Spacebar' || event.key === 'ArrowDown' || event.key === 'Enter')
+        ) {
+          event.preventDefault();
+          dropCurrentFlower(sim.aimX);
+        }
+      };
+
+      window.addEventListener('keydown', handleKeyDown);
+      return () => window.removeEventListener('keydown', handleKeyDown);
+      // All state is read through refs, so one listener for the component's lifetime is enough.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const sim = simRef.current;
-      if (!sim || propsRef.current.gameState !== 'PLAYING') return;
+      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused) return;
       const pt = getCanvasPoint(e.clientX, e.clientY);
       sim.aimX = pt.x;
     };
 
     const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const sim = simRef.current;
-      if (!sim || propsRef.current.gameState !== 'PLAYING' || sim.gameOverTriggered) return;
+      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
 
       const pt = getCanvasPoint(e.clientX, e.clientY);
       sim.aimX = pt.x;
@@ -957,7 +1016,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const sim = simRef.current;
-      if (!sim || propsRef.current.gameState !== 'PLAYING') return;
+      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused) return;
       if (propsRef.current.activePowerUp) return;
       const pt = getCanvasPoint(e.clientX, e.clientY);
       dropCurrentFlower(pt.x);

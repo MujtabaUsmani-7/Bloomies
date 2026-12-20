@@ -1,7 +1,11 @@
-﻿node_modules/
+node_modules/
 dist/
 dist-itch/
+dist-poki/
 *.zip
 *.bak
+*.log
 .DS_Store
 chrome-profile/
+.env
+.env.*

@@ -1,6 +1,7 @@
 import { Check, Coins, Sparkles, X } from 'lucide-react';
 import { POT_SKINS, POWER_UP_META } from '../game/flowers';
 import { PlayerProgress, PotSkinId, PowerUpType } from '../game/types';
+import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface PotSkinsModalProps {
   open: boolean;
@@ -21,6 +22,7 @@ export function PotSkinsModal({
   onClaimGardenGift,
   onClose,
 }: PotSkinsModalProps) {
+  useModalDismiss(open, onClose);
   if (!open) return null;
 
   return (
@@ -29,6 +31,7 @@ export function PotSkinsModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="pot-skins-title"
+      onClick={(e) => handleBackdropClick(e, onClose)}
     >
       <div className="flex max-h-[88vh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
         <div className="flex items-center justify-between border-b border-[#4A3550]/10 px-6 py-4">

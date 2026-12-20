@@ -41,6 +41,25 @@ export interface PowerUpCounts {
   sunshine: number;
 }
 
+export type LeaderboardMode = 'classic' | 'daily';
+
+export interface ScoreRecord {
+  mode: LeaderboardMode;
+  score: number;
+  stage: number;
+  combo: number;
+  /** YYYY-MM-DD — daily seed date for daily runs, run date for classic runs. */
+  date: string;
+  ts: number;
+}
+
+export interface LeaderboardEntry extends ScoreRecord {
+  id: string;
+  name: string;
+  rank: number;
+  isPlayer?: boolean;
+}
+
 export interface PlayerProgress {
   bestScore: number;
   bestCombo: number;
@@ -59,6 +78,9 @@ export interface PlayerProgress {
   hapticsEnabled: boolean;
   adsRemoved: boolean;
   gameOversSinceAd: number;
+  playerName: string;
+  playerId: string;
+  localScores: ScoreRecord[];
 }
 
 export interface HudSnapshot {

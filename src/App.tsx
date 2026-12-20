@@ -12,6 +12,7 @@ import {
   Share2,
   Sparkles,
   Sun,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -20,14 +21,31 @@ import { BloomiesCanvas, BloomiesCanvasHandle } from './components/BloomiesCanva
 import { CollectionBookModal } from './components/CollectionBookModal';
 import { EvolutionWheel } from './components/EvolutionWheel';
 import { FlowerThumbnail } from './components/FlowerThumbnail';
+import { LeaderboardModal } from './components/LeaderboardModal';
 import { PotSkinsModal } from './components/PotSkinsModal';
 import { ShareCardModal } from './components/ShareCardModal';
 import { AdBreakPreviewState, portalAds } from './game/ads';
 import { getTodayDateKey } from './game/daily';
 import { FLOWER_STAGES, POT_SKINS, POWER_UP_META } from './game/flowers';
+import {
+  addLocalScore,
+  clampScoreRecord,
+  isGlobalLeaderboardEnabled,
+  sanitizePlayerName,
+  submitGlobalScore,
+} from './game/leaderboard';
 import { soundEngine } from './game/sound';
 import { loadProgress, saveProgress } from './game/storage';
-import { GameMode, GameState, HudSnapshot, PlayerProgress, PotSkinId, PowerUpType } from './game/types';
+import {
+  GameMode,
+  GameState,
+  HudSnapshot,
+  LeaderboardMode,
+  PlayerProgress,
+  PotSkinId,
+  PowerUpType,
+  ScoreRecord,
+} from './game/types';
 
 const INITIAL_HUD: HudSnapshot = {
   score: 0,
@@ -41,6 +59,14 @@ const INITIAL_HUD: HudSnapshot = {
   dropCount: 0,
   mergesThisRun: 0,
 };
+
+type SubmitStatus = 'local' | 'submitting' | 'posted' | 'error';
+
+interface LastRunState {
+  record: ScoreRecord;
+  status: SubmitStatus;
+  rank?: number;
+}
 
 export default function App() {
   const canvasRef = useRef<BloomiesCanvasHandle | null>(null);
@@ -56,6 +82,11 @@ export default function App() {
   const [showCollection, setShowCollection] = useState(false);
   const [showPots, setShowPots] = useState(false);
   const [showShare, setShowShare] = useState(false);
+  const [showLeaderboard, setShowLeaderboard] = useState(false);
+  const [leaderboardMode, setLeaderboardMode] = useState<LeaderboardMode>('classic');
+  const [leaderboardHighlightTs, setLeaderboardHighlightTs] = useState<number | null>(null);
+  const [lastRun, setLastRun] = useState<LastRunState | null>(null);
+  const [todayKey, setTodayKey] = useState(() => getTodayDateKey());
   const [discoveryBanner, setDiscoveryBanner] = useState<number | null>(null);
   const [runCoinsEarned, setRunCoinsEarned] = useState(0);
   const [adPreview, setAdPreview] = useState<AdBreakPreviewState>({
@@ -65,8 +96,27 @@ export default function App() {
     secondsLeft: 0,
   });
 
-  const todayKey = useMemo(() => getTodayDateKey(), []);
   const lastHappyComboRef = useRef(0);
+  const runDateRef = useRef(todayKey);
+  const runIdRef = useRef(0);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+
+  // Keep the daily key fresh if the page stays open past midnight (tab focus / every minute).
+  useEffect(() => {
+    const refreshDateKey = () => {
+      const next = getTodayDateKey();
+      setTodayKey((cur) => (cur === next ? cur : next));
+    };
+    const interval = window.setInterval(refreshDateKey, 60_000);
+    window.addEventListener('focus', refreshDateKey);
+    document.addEventListener('visibilitychange', refreshDateKey);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('focus', refreshDateKey);
+      document.removeEventListener('visibilitychange', refreshDateKey);
+    };
+  }, []);
 
   useEffect(() => {
     portalAds.setPreviewListener(setAdPreview);
@@ -79,16 +129,45 @@ export default function App() {
     saveProgress(progress);
   }, [progress]);
 
+  // Any modal or simulated ad break freezes the garden so nothing moves behind overlays.
+  const gardenOverlayOpen =
+    showCollection || showPots || showShare || showLeaderboard || adPreview.active;
+
   // Signal active gameplay state to Poki / CrazyGames SDKs
   useEffect(() => {
-    const isActivelyPlaying =
-      gameState === 'PLAYING' && !showCollection && !showPots && !showShare && !adPreview.active;
+    const isActivelyPlaying = gameState === 'PLAYING' && !gardenOverlayOpen;
     if (isActivelyPlaying) {
       portalAds.gameplayStart();
     } else {
       portalAds.gameplayStop();
     }
-  }, [gameState, showCollection, showPots, showShare, adPreview.active]);
+  }, [gameState, gardenOverlayOpen]);
+
+  // Keyboard pause/resume: P toggles pause during a run; Escape resumes when paused.
+  // (Open modals handle their own Escape key.)
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (gardenOverlayOpen) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      const key = event.key.toLowerCase();
+      if (key === 'p' || (event.key === 'Escape' && gameState === 'PAUSED')) {
+        if (gameState === 'PLAYING') {
+          event.preventDefault();
+          setGameState('PAUSED');
+        } else if (gameState === 'PAUSED') {
+          event.preventDefault();
+          setGameState('PLAYING');
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [gameState, gardenOverlayOpen]);
 
   // Trigger portal happytime on big combos (x4+)
   useEffect(() => {
@@ -111,16 +190,22 @@ export default function App() {
         await portalAds.showInterstitialAd();
         setProgress((prev) => ({ ...prev, gameOversSinceAd: 0 }));
       }
+      const runDateKey = getTodayDateKey();
+      runDateRef.current = runDateKey;
+      if (runDateKey !== todayKey) setTodayKey(runDateKey);
+      runIdRef.current += 1;
       setMode(targetMode);
       setActivePowerUp(null);
       setUsedSecondChance(false);
       setUsedDoubleCoins(false);
       setRunCoinsEarned(0);
       setDiscoveryBanner(null);
+      setLastRun(null);
+      setLeaderboardHighlightTs(null);
       canvasRef.current?.resetRun(targetMode);
       setGameState('PLAYING');
     },
-    [progress.adsRemoved, progress.gameOversSinceAd]
+    [progress.adsRemoved, progress.gameOversSinceAd, todayKey]
   );
 
   const handleFlowerDiscovered = useCallback(
@@ -171,6 +256,49 @@ export default function App() {
       const scoreCoins = Math.max(5, Math.floor(finalHud.score / 120));
       setRunCoinsEarned((prev) => prev + scoreCoins);
 
+      const runId = runIdRef.current + 1;
+      runIdRef.current = runId;
+
+      // Only runs that actually scored points join the leaderboard (and get posted).
+      const record =
+        finalHud.score > 0
+          ? clampScoreRecord({
+              mode,
+              score: finalHud.score,
+              stage: finalHud.highestStage,
+              combo: finalHud.maxCombo,
+              date: runDateRef.current,
+              ts: Date.now(),
+            })
+          : null;
+
+      if (record) {
+        const globalOn = isGlobalLeaderboardEnabled();
+        setLastRun({ record, status: globalOn ? 'submitting' : 'local' });
+        setLeaderboardHighlightTs(record.ts);
+
+        if (globalOn) {
+          const { playerName, playerId } = progressRef.current;
+          submitGlobalScore(record, playerName, playerId)
+            .then((result) => {
+              if (runIdRef.current !== runId) return;
+              setLastRun((cur) =>
+                cur && cur.record.ts === record.ts
+                  ? { ...cur, status: 'posted', rank: result.rank }
+                  : cur
+              );
+            })
+            .catch(() => {
+              if (runIdRef.current !== runId) return;
+              setLastRun((cur) =>
+                cur && cur.record.ts === record.ts ? { ...cur, status: 'error' } : cur
+              );
+            });
+        }
+      } else {
+        setLastRun(null);
+      }
+
       setProgress((prev) => {
         const nextDailyBest = { ...prev.dailyBestByDate };
         const nextDailyCompleted = [...prev.dailyCompletedDates];
@@ -192,10 +320,55 @@ export default function App() {
           coins: prev.coins + scoreCoins,
           dailyBestByDate: nextDailyBest,
           dailyCompletedDates: nextDailyCompleted,
+          localScores: record ? addLocalScore(prev.localScores, record) : prev.localScores,
         };
       });
     },
     [mode, todayKey]
+  );
+
+  const handleRetrySubmit = useCallback(() => {
+    if (!lastRun || lastRun.status !== 'error' || !isGlobalLeaderboardEnabled()) return;
+    const record = lastRun.record;
+    const runId = runIdRef.current;
+    setLastRun({ record, status: 'submitting' });
+    const { playerName, playerId } = progressRef.current;
+    submitGlobalScore(record, playerName, playerId)
+      .then((result) => {
+        if (runIdRef.current !== runId) return;
+        setLastRun((cur) =>
+          cur && cur.record.ts === record.ts ? { ...cur, status: 'posted', rank: result.rank } : cur
+        );
+      })
+      .catch(() => {
+        if (runIdRef.current !== runId) return;
+        setLastRun((cur) => (cur && cur.record.ts === record.ts ? { ...cur, status: 'error' } : cur));
+      });
+  }, [lastRun]);
+
+  const handleRename = useCallback(
+    async (rawName: string) => {
+      const clean = sanitizePlayerName(rawName);
+      if (!clean) return;
+      const { playerId, localScores } = progressRef.current;
+      progressRef.current = { ...progressRef.current, playerName: clean };
+      setProgress((prev) => ({ ...prev, playerName: clean }));
+
+      if (!isGlobalLeaderboardEnabled()) return;
+
+      // Push the player's best Classic + today's best Daily run again so existing
+      // global entries show the new name (the backend keeps only the best score).
+      const bestClassic = localScores
+        .filter((r) => r.mode === 'classic')
+        .sort((a, b) => b.score - a.score)[0];
+      const bestDaily = localScores
+        .filter((r) => r.mode === 'daily' && r.date === todayKey)
+        .sort((a, b) => b.score - a.score)[0];
+      const targets = [bestClassic, bestDaily].filter(Boolean) as ScoreRecord[];
+      if (targets.length === 0) return;
+      await Promise.allSettled(targets.map((rec) => submitGlobalScore(rec, clean, playerId)));
+    },
+    [todayKey]
   );
 
   const handleTriggerPowerUp = (type: PowerUpType) => {
@@ -231,6 +404,9 @@ export default function App() {
     if (usedSecondChance) return;
     const rewarded = await portalAds.showRewardedAd('second_chance');
     if (!rewarded) return;
+    // The run continues: ignore any still-pending submit result from the first game over.
+    runIdRef.current += 1;
+    setLastRun(null);
     setUsedSecondChance(true);
     canvasRef.current?.grantSecondChance();
     setGameState('PLAYING');
@@ -278,10 +454,32 @@ export default function App() {
     setProgress((prev) => ({ ...prev, coins: prev.coins + 50 }));
   };
 
+  const openLeaderboard = useCallback(
+    (targetMode?: LeaderboardMode) => {
+      setLeaderboardMode(targetMode ?? mode);
+      setShowLeaderboard(true);
+    },
+    [mode]
+  );
+
   const dailyBest = progress.dailyBestByDate[todayKey] || 0;
   const currentBest = mode === 'daily' ? Math.max(dailyBest, hud.score) : Math.max(progress.bestScore, hud.score);
   const highestFlowerThisRun = FLOWER_STAGES[hud.highestStage] || FLOWER_STAGES[0];
   const nextFlowerDef = FLOWER_STAGES[hud.queuedStage] || FLOWER_STAGES[0];
+  const globalLeaderboardOn = isGlobalLeaderboardEnabled();
+  const lastRunStatusLabel = !lastRun
+    ? ''
+    : lastRun.status === 'submitting'
+      ? 'Posting score to the global board…'
+      : lastRun.status === 'posted'
+        ? lastRun.rank
+          ? `Posted! Global rank #${lastRun.rank}`
+          : 'Score posted to the global board!'
+        : lastRun.status === 'error'
+          ? 'Couldn’t reach the global board.'
+          : 'Saved to this device’s leaderboard.';
+  const showFirstDropHint =
+    gameState === 'PLAYING' && !gardenOverlayOpen && hud.dropCount === 0 && !activePowerUp;
 
   return (
     <div
@@ -303,7 +501,7 @@ export default function App() {
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#4A3550]/80">
+          <nav className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-semibold text-[#4A3550]/80">
             <button
               type="button"
               onClick={() => {
@@ -338,6 +536,13 @@ export default function App() {
               className="transition-colors hover:text-[#4A3550] whitespace-nowrap shrink-0"
             >
               Pots & Shop
+            </button>
+            <button
+              type="button"
+              onClick={() => openLeaderboard()}
+              className="transition-colors hover:text-[#4A3550] whitespace-nowrap shrink-0"
+            >
+              Leaderboard
             </button>
           </nav>
 
@@ -410,6 +615,7 @@ export default function App() {
               gameState={gameState}
               mode={mode}
               skin={activeSkin}
+              paused={gardenOverlayOpen}
               activePowerUp={activePowerUp}
               onCancelPowerUp={() => setActivePowerUp(null)}
               onConsumePowerUp={handleConsumePowerUp}
@@ -417,6 +623,16 @@ export default function App() {
               onFlowerDiscovered={handleFlowerDiscovered}
               onGameOver={handleGameOver}
             />
+
+            {/* First-drop hint for new players */}
+            {showFirstDropHint && (
+              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3">
+                <div className="rounded-full bg-[#4A3550]/85 px-3.5 py-1.5 text-[11px] font-bold text-[#FFF8F2] shadow-md">
+                  Drag to aim, release to drop
+                  <span className="hidden sm:inline"> · or ← → then Space</span>
+                </div>
+              </div>
+            )}
 
             {/* Title Menu Overlay — scrolls inside the playfield on very short screens */}
             {gameState === 'TITLE_MENU' && (
@@ -430,6 +646,9 @@ export default function App() {
                   </h1>
                   <p className="mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
                     Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without overflowing the pot for 3 seconds.
+                  </p>
+                  <p className="mt-1.5 hidden text-[11px] font-semibold text-[#4A3550]/60 sm:block">
+                    Keyboard: ← → to aim · Space to drop · P to pause
                   </p>
 
                   <div className="mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
@@ -451,7 +670,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="mt-4 flex items-center gap-4 text-xs font-semibold text-[#4A3550]/70 sm:mt-6">
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-[#4A3550]/70 sm:mt-6">
                     <button
                       type="button"
                       onClick={() => setShowCollection(true)}
@@ -467,6 +686,17 @@ export default function App() {
                     >
                       Pot Skins
                     </button>
+                    <span aria-hidden="true" className="hidden sm:inline">
+                      ·
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => openLeaderboard('classic')}
+                      className="hidden min-h-[40px] items-center gap-1 px-1.5 py-2 underline decoration-[#4A3550]/30 underline-offset-4 hover:text-[#4A3550] sm:inline-flex"
+                    >
+                      <Trophy className="h-3.5 w-3.5" />
+                      Leaderboard
+                    </button>
                   </div>
                 </div>
               </div>
@@ -478,6 +708,9 @@ export default function App() {
                 <h2 className="font-display text-3xl font-extrabold text-[#4A3550]">Garden Paused</h2>
                 <p className="mt-1.5 text-sm text-[#4A3550]/75">
                   Take a breath. Your flowers are resting safely.
+                </p>
+                <p className="mt-1 text-[11px] font-semibold text-[#4A3550]/55">
+                  Press P or Esc to resume
                 </p>
                 <div className="mt-6 flex w-full max-w-[230px] flex-col gap-2.5">
                   <button
@@ -525,6 +758,36 @@ export default function App() {
                     </div>
                   </div>
 
+                  {lastRun && (
+                    <div className="mt-3 w-full max-w-[280px] rounded-2xl border border-[#4A3550]/10 bg-white/85 px-3 py-2 text-left">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex min-w-0 items-center gap-1.5 text-[11px] font-bold text-[#4A3550]">
+                          <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D99B00]" />
+                          <span className="truncate">{lastRunStatusLabel}</span>
+                        </span>
+                        {lastRun.status === 'error' && globalLeaderboardOn && (
+                          <button
+                            type="button"
+                            onClick={handleRetrySubmit}
+                            className="shrink-0 rounded-lg bg-[#FFE9EF] px-2 py-1 text-[10px] font-bold text-[#A8205A] hover:bg-[#FFD6E2]"
+                          >
+                            Retry
+                          </button>
+                        )}
+                      </div>
+                      <div className="mt-1 flex items-center justify-between gap-2 text-[11px] font-semibold text-[#4A3550]/60">
+                        <span className="truncate">Gardener: {progress.playerName}</span>
+                        <button
+                          type="button"
+                          onClick={() => openLeaderboard(mode)}
+                          className="shrink-0 font-bold text-[#A8205A] underline underline-offset-2"
+                        >
+                          {globalLeaderboardOn ? 'View board' : 'Change name'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   <div className="mt-4 flex w-full max-w-[280px] flex-col gap-2">
                     {!usedSecondChance && (
                       <button
@@ -548,14 +811,23 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        disabled={usedDoubleCoins || runCoinsEarned <= 0}
-                        onClick={handleDoubleCoins}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] disabled:opacity-50 whitespace-nowrap"
+                        onClick={() => openLeaderboard(mode)}
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] whitespace-nowrap"
                       >
-                        <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
-                        {usedDoubleCoins ? '2x Claimed' : 'Watch Ad · 2x Coins'}
+                        <Trophy className="h-3.5 w-3.5 text-[#D99B00]" />
+                        Leaderboard
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      disabled={usedDoubleCoins || runCoinsEarned <= 0}
+                      onClick={handleDoubleCoins}
+                      className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] disabled:opacity-50 whitespace-nowrap"
+                    >
+                      <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
+                      {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins'}
+                    </button>
 
                     <button
                       type="button"
@@ -616,31 +888,39 @@ export default function App() {
             })}
           </div>
 
-          {/* Mobile Action Bar (for smaller viewports where top nav links hide) */}
-          <div className="mt-3 flex w-full max-w-[420px] items-center justify-between gap-2 md:hidden">
+          {/* Mobile / tablet Action Bar (shown while the top nav links are hidden) */}
+          <div className="mt-3 flex w-full max-w-[420px] items-center justify-between gap-2 lg:hidden">
             <button
               type="button"
               onClick={() => setShowCollection(true)}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/10 bg-white/80 py-2.5 text-xs font-bold text-[#4A3550]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4A3550]/10 bg-white/80 px-1.5 py-2.5 text-xs font-bold text-[#4A3550]"
             >
-              <BookOpen className="h-3.5 w-3.5" />
+              <BookOpen className="h-3.5 w-3.5 shrink-0" />
               Book
             </button>
             <button
               type="button"
               onClick={() => setShowPots(true)}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/10 bg-white/80 py-2.5 text-xs font-bold text-[#4A3550]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4A3550]/10 bg-white/80 px-1.5 py-2.5 text-xs font-bold text-[#4A3550]"
             >
-              <Palette className="h-3.5 w-3.5" />
-              Pots ({progress.coins}c)
+              <Palette className="h-3.5 w-3.5 shrink-0" />
+              Pots
             </button>
             <button
               type="button"
               onClick={() => startNewRun(mode === 'classic' ? 'daily' : 'classic')}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/10 bg-white/80 py-2.5 text-xs font-bold text-[#4A3550]"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4A3550]/10 bg-white/80 px-1.5 py-2.5 text-xs font-bold text-[#4A3550]"
             >
-              <Calendar className="h-3.5 w-3.5" />
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
               {mode === 'daily' ? 'Classic' : 'Daily'}
+            </button>
+            <button
+              type="button"
+              onClick={() => openLeaderboard()}
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border border-[#4A3550]/10 bg-white/80 px-1.5 py-2.5 text-xs font-bold text-[#4A3550]"
+            >
+              <Trophy className="h-3.5 w-3.5 shrink-0 text-[#D99B00]" />
+              Ranks
             </button>
           </div>
         </section>
@@ -656,7 +936,7 @@ export default function App() {
                 </h2>
                 <p className="text-xs text-[#4A3550]/70">
                   {mode === 'daily'
-                    ? `Same seed sequence for everyone · ${todayKey}`
+                    ? `Same daily seed for everyone · ${todayKey}`
                     : `Active pot: ${activeSkin.name}`}
                 </p>
               </div>
@@ -709,7 +989,25 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-4 flex gap-2">
+            <button
+              type="button"
+              onClick={() => openLeaderboard()}
+              className="mt-4 inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl bg-[#FFD93D]/55 px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#FFD93D]/75"
+            >
+              <Trophy className="h-4 w-4 text-[#B87400]" />
+              Garden Leaderboard
+              {globalLeaderboardOn ? (
+                <span className="rounded-full bg-white/70 px-2 py-0.5 text-[10px] font-bold text-[#4A3550]/75">
+                  Live
+                </span>
+              ) : (
+                <span className="text-[10px] font-semibold text-[#4A3550]/60">
+                  {mode === 'daily' ? "Today's" : 'Classic'} scores
+                </span>
+              )}
+            </button>
+
+            <div className="mt-3 flex gap-2">
               <button
                 type="button"
                 onClick={() => setShowShare(true)}
@@ -752,6 +1050,16 @@ export default function App() {
         onBuyPowerUp={handleBuyPowerUp}
         onClaimGardenGift={handleClaimGardenGift}
         onClose={() => setShowPots(false)}
+      />
+
+      <LeaderboardModal
+        open={showLeaderboard}
+        progress={progress}
+        todayKey={todayKey}
+        initialMode={leaderboardMode}
+        highlightTs={leaderboardHighlightTs}
+        onRename={handleRename}
+        onClose={() => setShowLeaderboard(false)}
       />
 
       <ShareCardModal

@@ -2,6 +2,7 @@ import { X } from 'lucide-react';
 import { FLOWER_STAGES } from '../game/flowers';
 import { PlayerProgress } from '../game/types';
 import { FlowerThumbnail } from './FlowerThumbnail';
+import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface CollectionBookModalProps {
   open: boolean;
@@ -10,6 +11,7 @@ interface CollectionBookModalProps {
 }
 
 export function CollectionBookModal({ open, progress, onClose }: CollectionBookModalProps) {
+  useModalDismiss(open, onClose);
   if (!open) return null;
 
   const unlockedSet = new Set(progress.unlockedStages);
@@ -21,6 +23,7 @@ export function CollectionBookModal({ open, progress, onClose }: CollectionBookM
       role="dialog"
       aria-modal="true"
       aria-labelledby="collection-book-title"
+      onClick={(e) => handleBackdropClick(e, onClose)}
     >
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
         <div className="flex items-center justify-between border-b border-[#4A3550]/10 px-6 py-4">

@@ -37,6 +37,14 @@
   a {
     cursor: pointer;
   }
+
+  /* body disables text selection for touch play; keep modal text fields selectable */
+  input,
+  textarea,
+  select {
+    -webkit-user-select: text;
+    user-select: text;
+  }
 }
 
 /* CrazyGames App safe-area support. The SDK sets --safe-area-inset-* on the page when the game

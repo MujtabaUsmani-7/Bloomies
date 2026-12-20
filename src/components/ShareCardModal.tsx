@@ -4,6 +4,7 @@ import { FLOWER_STAGES } from '../game/flowers';
 import { formatReadableDate, getTodayDateKey } from '../game/daily';
 import { renderShareCardDataUrl } from '../game/renderer';
 import { GameMode } from '../game/types';
+import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface ShareCardModalProps {
   open: boolean;
@@ -24,6 +25,7 @@ export function ShareCardModal({
 }: ShareCardModalProps) {
   const [dataUrl, setDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  useModalDismiss(open, onClose);
 
   useEffect(() => {
     if (!open) return;
@@ -70,6 +72,7 @@ export function ShareCardModal({
       role="dialog"
       aria-modal="true"
       aria-labelledby="share-card-title"
+      onClick={(e) => handleBackdropClick(e, onClose)}
     >
       <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
         <div className="flex items-center justify-between border-b border-[#4A3550]/10 px-5 py-4">

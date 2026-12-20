@@ -1,4 +1,4 @@
-﻿import { FlowerStageDef, PotSkinDef } from './types';
+import { FlowerStageDef, PotSkinDef } from './types';
 
 export const PLAYFIELD_WIDTH = 420;
 export const PLAYFIELD_HEIGHT = 600;
@@ -35,7 +35,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     secondaryColor: '#52B788',
     centerColor: '#D8F3DC',
     cheekColor: '#FF9EBB',
-    funFact: 'Those first two baby leaves are called cotyledonsâ€”tiny solar panels for the plant.',
+    funFact: 'Those first two baby leaves are called cotyledons—tiny solar panels for the plant.',
     originNote: 'Stage 2 of 11',
   },
   {
@@ -63,7 +63,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     secondaryColor: '#FF70A6',
     centerColor: '#FFD93D',
     cheekColor: '#FF5D8F',
-    funFact: 'Daisies get their name from "dayâ€™s eye" because their petals open with morning light.',
+    funFact: 'Daisies get their name from "day’s eye" because their petals open with morning light.',
     originNote: 'Stage 4 of 11',
   },
   {
@@ -78,7 +78,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     centerColor: '#FFD166',
     cheekColor: '#E85D04',
     funFact: 'Known as Genda across South Asia, marigolds are woven into vibrant garlands for weddings and festivals.',
-    originNote: 'Stage 5 of 11 Â· South Asian Classic',
+    originNote: 'Stage 5 of 11 · South Asian Classic',
   },
   {
     stage: 5,
@@ -92,7 +92,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     centerColor: '#FFE8A3',
     cheekColor: '#FFA6B8',
     funFact: 'Mogra blooms release their sweetest fragrance after sunset, scented into evening gajras and teas.',
-    originNote: 'Stage 6 of 11 Â· South Asian Classic',
+    originNote: 'Stage 6 of 11 · South Asian Classic',
   },
   {
     stage: 6,
@@ -148,7 +148,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     centerColor: '#FFF0A5',
     cheekColor: '#EC58B2',
     funFact: 'Lotus petals stay spotless even in muddy ponds thanks to microscopic water-repelling ridges.',
-    originNote: 'Stage 10 of 11 Â· Sacred Bloom',
+    originNote: 'Stage 10 of 11 · Sacred Bloom',
   },
   {
     stage: 10,
@@ -161,7 +161,7 @@ export const FLOWER_STAGES: FlowerStageDef[] = [
     secondaryColor: '#F5B700',
     centerColor: '#FFFBE0',
     cheekColor: '#FF8C61',
-    funFact: 'The mythic crown of the gardenâ€”grown only through patience, rhythm, and chain-reaction harmony.',
+    funFact: 'The mythic crown of the garden—grown only through patience, rhythm, and chain-reaction harmony.',
     originNote: 'Final Stage 11 of 11',
   },
 ];

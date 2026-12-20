@@ -1,0 +1,15 @@
+/*
+ * Bloomies runtime config (loaded only by the neutral / blog / itch build).
+ *
+ * leaderboardUrl:
+ *   ""  -> leaderboard stays on this device (local highscores only)
+ *   "https://script.google.com/macros/s/XXXXXXXX/exec" -> shared global leaderboard
+ *
+ * Set this to your deployed Google Apps Script Web App URL (see
+ * LEADERBOARD_SETUP.md). You can edit this file directly on your static host
+ * (Netlify / GitHub Pages) without rebuilding, or override it for one page
+ * load by adding ?lb=https://... to the game URL.
+ */
+window.BLOOMIES_CONFIG = {
+  leaderboardUrl: '',
+};

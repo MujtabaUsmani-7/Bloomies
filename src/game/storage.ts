@@ -1,4 +1,10 @@
-import { PlayerProgress } from './types';
+import {
+  clampScoreRecord,
+  generateGuestName,
+  sanitizePlayerId,
+  sanitizePlayerName,
+} from './leaderboard';
+import { PlayerProgress, ScoreRecord } from './types';
 
 const STORAGE_KEY = 'bloomies_garden_progress_v1';
 
@@ -24,14 +30,48 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   hapticsEnabled: true,
   adsRemoved: false,
   gameOversSinceAd: 0,
+  playerName: '',
+  playerId: '',
+  localScores: [],
 };
+
+function sanitizeLocalScores(raw: unknown): ScoreRecord[] {
+  if (!Array.isArray(raw)) return [];
+  const cleaned: ScoreRecord[] = [];
+  raw.forEach((item) => {
+    if (!item || typeof item !== 'object') return;
+    const rec = item as Partial<ScoreRecord>;
+    if (rec.mode !== 'classic' && rec.mode !== 'daily') return;
+    const score = Math.floor(Number(rec.score));
+    if (!Number.isFinite(score) || score < 0) return;
+    cleaned.push(
+      clampScoreRecord({
+        mode: rec.mode,
+        score,
+        stage: Number(rec.stage) || 0,
+        combo: Number(rec.combo) || 1,
+        date: typeof rec.date === 'string' ? rec.date : '1970-01-01',
+        ts: Number(rec.ts) || 0,
+      })
+    );
+  });
+  return cleaned.slice(-120);
+}
 
 export function loadProgress(): PlayerProgress {
   if (typeof window === 'undefined') return DEFAULT_PROGRESS;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_PROGRESS;
+    if (!raw) {
+      return {
+        ...DEFAULT_PROGRESS,
+        playerId: makeFreshPlayerId(),
+        playerName: generateGuestName(),
+        localScores: [],
+      };
+    }
     const parsed = JSON.parse(raw) as Partial<PlayerProgress>;
+    const playerName = sanitizePlayerName(parsed.playerName) || generateGuestName();
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
@@ -48,10 +88,22 @@ export function loadProgress(): PlayerProgress {
       stageMergeCounts: parsed.stageMergeCounts || {},
       dailyBestByDate: parsed.dailyBestByDate || {},
       dailyCompletedDates: parsed.dailyCompletedDates || [],
+      playerName,
+      playerId: sanitizePlayerId(parsed.playerId),
+      localScores: sanitizeLocalScores(parsed.localScores),
     };
   } catch {
-    return DEFAULT_PROGRESS;
+    return {
+      ...DEFAULT_PROGRESS,
+      playerId: makeFreshPlayerId(),
+      playerName: generateGuestName(),
+      localScores: [],
+    };
   }
+}
+
+function makeFreshPlayerId(): string {
+  return sanitizePlayerId('');
 }
 
 export function saveProgress(progress: PlayerProgress): void {
