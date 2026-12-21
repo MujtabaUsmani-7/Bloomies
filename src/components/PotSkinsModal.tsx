@@ -64,7 +64,7 @@ export function PotSkinsModal({
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {POT_SKINS.map((skin) => {
                 const isUnlocked = progress.unlockedSkins.includes(skin.id);
-                const isSelected = progress.selectedSkin === skin.id;
+                const isSelected = isUnlocked && progress.selectedSkin === skin.id;
                 const canAfford = progress.coins >= skin.cost;
 
                 return (
@@ -85,7 +85,7 @@ export function PotSkinsModal({
                       />
                       <div className="min-w-0">
                         <h4 className="font-display text-base font-bold text-[#4A3550]">
-                          {skin.name}
+                          {skin.name}{!isUnlocked && ' (Locked)'}
                         </h4>
                         <p className="mt-0.5 text-xs leading-relaxed text-[#4A3550]/75">
                           {skin.description}

@@ -1,3 +1,4 @@
+import { WildGarden } from './wild/WildGarden';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BookOpen,
@@ -69,11 +70,18 @@ interface LastRunState {
 }
 
 export default function App() {
+  const [garden, setGarden] = useState<GameMode>('classic');
+  return garden === 'wild'
+    ? <WildGarden onExit={() => setGarden('classic')} />
+    : <StandardGarden onWild={() => setGarden('wild')} />;
+}
+
+function StandardGarden({ onWild }: { onWild: () => void }) {
   const canvasRef = useRef<BloomiesCanvasHandle | null>(null);
 
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
-  const [mode, setMode] = useState<GameMode>('classic');
+  const [mode, setMode] = useState<LeaderboardMode>('classic');
   const [hud, setHud] = useState<HudSnapshot>(INITIAL_HUD);
   const [activePowerUp, setActivePowerUp] = useState<PowerUpType | null>(null);
   const [usedSecondChance, setUsedSecondChance] = useState(false);
@@ -187,7 +195,7 @@ export default function App() {
   );
 
   const startNewRun = useCallback(
-    async (targetMode: GameMode, allowInterstitial = false) => {
+    async (targetMode: LeaderboardMode, allowInterstitial = false) => {
       // Notify only the approved host. Gameplay never waits for a response.
       if (!progress.adsRemoved && window.location.origin === 'https://bloomies.mustacreations.workers.dev' && window.parent !== window) {
         window.parent.postMessage(
@@ -510,7 +518,7 @@ export default function App() {
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
-          <nav className="hidden lg:flex items-center gap-5 xl:gap-6 text-sm font-semibold text-[#4A3550]/80">
+          <nav className="hidden lg:flex items-center gap-3 xl:gap-5 text-sm font-semibold text-[#4A3550]/80">
             <button
               type="button"
               onClick={() => {
@@ -532,6 +540,7 @@ export default function App() {
             >
               Daily Challenge
             </button>
+            <button type="button" onClick={onWild} className="whitespace-nowrap text-emerald-800">Wild Garden</button>
             <button
               type="button"
               onClick={() => setShowCollection(true)}
@@ -676,6 +685,9 @@ export default function App() {
                     >
                       <Calendar className="h-4 w-4" />
                       Daily Garden ({todayKey.slice(5)})
+                    </button>
+                    <button type="button" onClick={onWild} className="min-h-[44px] rounded-2xl bg-[#b4edce] font-bold text-emerald-950 hover:bg-[#97e4bb]">
+                      <span aria-hidden>✿ </span>Wild Garden
                     </button>
                   </div>
 

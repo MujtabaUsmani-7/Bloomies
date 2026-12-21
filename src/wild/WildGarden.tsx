@@ -1,0 +1,146 @@
+import { useEffect, useRef, useState } from 'react';
+import { Coins, Flower2, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
+import { portalAds } from '../game/ads';
+import { soundEngine } from '../game/sound';
+import { loadProgress } from '../game/storage';
+import { FlowerThumbnail } from '../components/FlowerThumbnail';
+import { WildRun, owned, type Snapshot } from './run';
+import { render } from './render';
+import { W, type Point } from './wildConfig';
+import { DraftModal } from './DraftModal';
+import { WildHudBadges } from './WildHudBadges';
+import './wild.css';
+
+export function attach(canvas:HTMLCanvasElement,run:WildRun){
+  const c=canvas.getContext('2d')!;
+  const ratio=Math.min(2,window.devicePixelRatio||1);
+  canvas.width=420*ratio;canvas.height=600*ratio;c.scale(ratio,ratio);
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const events=new AbortController(),options={signal:events.signal};
+  let gesture:{id:number;point:Point;phase:string}|undefined;
+  function pointer(e:PointerEvent){
+    if(run.paused||(!run.canPlay&&!run.fever))return;
+    const rect=canvas.getBoundingClientRect();
+    const p={x:(e.clientX-rect.left)*420/rect.width,y:(e.clientY-rect.top)*600/rect.height};
+    const a=run.field,world={x:a.mid+(p.x-210)*a.zoom,y:590+(p.y-590)*a.zoom};
+    const start=e.type==='pointerdown';
+    if(start){
+      if(gesture||e.button!==0)return;
+      canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
+      gesture={id:e.pointerId,phase:run.phase,point:p};
+    }
+    if(gesture&&gesture.id!==e.pointerId)return;
+    if(!gesture&&e.type!=='pointermove')return;
+    if(gesture&&gesture.phase!==run.phase){gesture=undefined;return}
+    if(run.fever&&gesture)run.fever.slice(gesture.point,p,start);
+    else if(run.canPlay)run.aim=a.aim(world.x,run.radius(run.current));
+    if(gesture)gesture.point=p;
+    if(e.type==='pointerup'){
+      gesture=undefined;
+      if(run.canPlay){if(run.power)run.target(world);else run.drop()}
+    }
+  }
+  for(const event of ['pointerdown','pointermove','pointerup'] as const)canvas.addEventListener(event,pointer,options);
+  function cancel(e:PointerEvent){
+    if(gesture?.id===e.pointerId)gesture=undefined;
+  }
+  canvas.addEventListener('pointercancel',cancel,options);
+  canvas.addEventListener('lostpointercapture',cancel,options);
+  window.addEventListener('blur',()=>{gesture=undefined},options);
+  window.addEventListener('keydown',e=>{
+    const key=e.key.toLowerCase();
+    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(import.meta.env.DEV){
+      if(e.shiftKey&&['d','v','f','p'].includes(key)){if(!e.repeat)WildRun.debug(run,key);return}
+    }
+    if(run.phase==='draft'){if(!e.repeat)run.choose(Number(key)-1);return}
+    if(key==='p'||key==='escape'){if(!e.repeat)run.pause();gesture=undefined;return}
+    if(!run.canPlay)return;
+    if(key==='arrowleft'||key==='arrowright'){
+      run.aim=run.field.aim(run.aim+(key==='arrowleft'?-14:14),run.radius(run.current));
+      canvas.focus({preventScroll:true});e.preventDefault();
+    }
+    if((key===' '||key==='enter')&&!(e.target instanceof HTMLButtonElement)){
+      e.preventDefault();if(!e.repeat)run.drop();
+    }
+  },options);
+  document.addEventListener('visibilitychange',()=>{
+    gesture=undefined;if(document.hidden&&!run.paused)run.pause();
+  },options);
+  let last=performance.now(),frame=0;
+  function loop(now:number){
+    const phase=run.phase;
+    run.tick(now-last);last=now;
+    if(run.paused||phase!==run.phase)gesture=undefined;
+    if(!run.paused&&run.phase!=='draft')render(c,run,reduced);
+    if(run.phase==='gameover'){events.abort();return}
+    frame=requestAnimationFrame(loop);
+  }
+  frame=requestAnimationFrame(loop);
+  return ()=>{cancelAnimationFrame(frame);events.abort();run.destroy()};
+}
+
+export function WildGarden({onExit}:{onExit:()=>void}){
+  const [progress]=useState(loadProgress);
+  const [iteration,replay]=useState(0);
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const game=useRef<WildRun|null>(null);
+  const [s,update]=useState<Snapshot>();
+  useEffect(()=>{
+    soundEngine.setSettings(progress.soundEnabled,progress.hapticsEnabled);
+    const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
+    game.current=run;update(run.snapshot());
+    return attach(canvas.current!,run);
+  },[iteration,progress]);
+  const active=!!s&&!s.paused&&s.phase!=='gameover'&&s.phase!=='draft';
+  useEffect(()=>{
+    if(active)portalAds.gameplayStart();else portalAds.gameplayStop();
+    return ()=>portalAds.gameplayStop();
+  },[active]);
+  const over=s?.phase==='gameover';
+  return <main className="safe-area-page wild-page">
+    <section className="wild-layout">
+      <header>
+        <div className="wild-row wild-nav">
+          <button aria-label="Back to gardens" onClick={onExit}><ChevronLeft size={19}/>Gardens</button>
+          <h1>Wild Garden</h1>
+          <button disabled={!active} aria-label="Pause" onClick={()=>game.current?.pause()}><Pause size={17}/></button>
+        </div>
+        {s&&<>
+          <div className="wild-row wild-score">
+            <span>Score <strong>{s.score}</strong>{s.chain>1?' ×'+s.chain:''}</span>
+            <span><Coins size={17} color="#a56e18" aria-label="Wild coins"/> {s.coins}</span>
+            <span>Next {s.nextCurse?<Flower2 size={25} color="#52264a" aria-label="Black Rose"/>:<FlowerThumbnail stage={s.next} size={32}/>}</span>
+          </div>
+          <WildHudBadges key={iteration} state={s}/>
+        </>}
+      </header>
+      <section className="wild-frame">
+        <canvas ref={canvas} tabIndex={0} aria-label="Wild Garden. Aim with arrows and drop with Space. Pause with P."/>
+        {s?.phase==='draft'&&<DraftModal hand={s.hand} choose={i=>game.current?.choose(i)}/>}
+        {s&&(over||s.paused)&&<div className="wild-dialog" role="dialog" aria-label={over?'Game over':'Paused'}>
+          <small>WILD GARDEN · LOCAL RECORDS</small>
+          <h2>{over?'Garden full!':'Paused'}</h2>
+          <strong>{s.score} points · Best {Math.max(s.score,s.record.best)}</strong>
+          <p>Best arena {s.record.arena}/4 · Hybrids {s.record.discoveries.length}/3</p>
+          {s.record.discoveries.length>0&&<p>{s.record.discoveries.join(' · ')}</p>}
+          {!over&&<p>{s.phase==='supernova_fever'?'Swipe or tap gold orbs to raise your multiplier. Stop pests before they reach the Lotus.':
+            'Match twins to grow. Nearby twins sprout vines. Hit a Daisy with a fast Marigold to make a Snapdragon. Match two Golden Lotuses to start Fever.'}</p>}
+          {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
+          <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
+          <button onClick={onExit}>All gardens</button>
+        </div>}
+      </section>
+      <footer>
+        {s&&(['rain','bee','sunshine'] as const).map((key,i)=>{
+          const Icon=[CloudRain,ArrowLeftRight,Sun][i];
+          return <button key={key} aria-pressed={s.power===key}
+            disabled={!active||s.phase!=='playing'||(!s.stock[key]&&s.coins<W.refill)}
+            onClick={()=>game.current?.activate(key)}>
+            <Icon size={16}/>{['Rain','Bee','Sunshine'][i]} {s.stock[key]||<><Coins size={13}/>{W.refill}</>}
+          </button>
+        })}
+      </footer>
+    </section>
+  </main>;
+}

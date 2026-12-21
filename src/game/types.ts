@@ -1,6 +1,6 @@
 export type GameState = 'TITLE_MENU' | 'PLAYING' | 'PAUSED' | 'GAME_OVER';
 
-export type GameMode = 'classic' | 'daily';
+export type GameMode = 'classic' | 'daily' | 'wild';
 
 export type PowerUpType = 'rain' | 'bee' | 'sunshine';
 

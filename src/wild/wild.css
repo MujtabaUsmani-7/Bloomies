@@ -1,0 +1,125 @@
+@container (max-height: 600px) {
+  .title-overlay .title-actions { margin-top: 10px; gap: 6px }
+  .title-overlay .title-logo {width:min(74px,16cqw)!important;height:min(74px,16cqw)!important}
+  .title-overlay .title-links {margin-top:8px}
+}
+@container (max-height: 456px) {
+  .title-overlay .title-logo { display:none }
+  .title-overlay .title-actions button { padding-inline: 3px; font-size: min(14px,6.9cqw); gap:4px }
+  .title-overlay .title-links { font-size: 11px; column-gap:3px }
+}
+@container (max-height: 335px) {
+  .title-overlay .title-heading {font-size: 8cqw}
+  .title-overlay .animate-gentle-float {margin:0}
+  .title-overlay .title-actions button {min-height:36px; padding-block:5px}
+}
+.wild-page {
+  height:100dvh; display:grid; place-items:center; container-type:size;
+  background:radial-gradient(circle at 14% 14%,#fff9df,transparent 42%),linear-gradient(155deg,#ffe8df,#dcf5e8 76%);
+  font-weight:700; color:#432e4c;
+}
+.wild-layout {
+  display:grid; justify-items:center; align-content:center; width:min(96cqw,440px);
+  grid-template-rows:112px auto 60px; font-size:clamp(11px,3.5cqw,14px);
+}
+.wild-layout header,.wild-layout footer {width:100%;padding-inline:6px}
+.wild-row,.wild-nav button,.wild-score span,.wild-layout footer,.wild-layout footer button {
+  display:flex; align-items:center; justify-content:space-between;gap:4px;
+}
+.wild-nav {height:40px}
+.wild-nav h1,.wild-dialog h2 {font-family:var(--font-display);font-weight:900}
+.wild-nav h1 {font-size:1.55em;color:#234f42}
+.wild-nav button {min-width:22%;min-height:34px;justify-content:center;border-radius:16px;background:#ffffffb3}
+.wild-score {height:36px;background:#fffaf4;padding-inline:12px;border-radius:18px}
+.wild-score strong {font-size:1.32em}
+.wild-badges {position:relative;height:36px;color:#345545;font-size:.94em}
+.wild-badges div {display:flex;gap:3px}
+.wild-badges div button {background:#ffdc87;border-radius:50%;width:30px;height:30px;font-size:18px;color:#563045}
+.wild-tip {position:absolute;top:100%;right:0;z-index:3;max-width:78%;background:#3d2c4c;color:white;border-radius:14px;padding:12px}
+.wild-frame {
+  position:relative;container-type:size;width:min(100%,420px,calc((100cqh - 180px)*.7));aspect-ratio:7/10;
+  background:#fffaf0;border-radius:22px;overflow:hidden;box-shadow:0 0 0 4px #fffaf2,0 12px 30px #4a35501f;
+}
+.wild-frame canvas {display:block;width:100%;height:100%;touch-action:none;outline-offset:-5px}
+.wild-layout footer {gap:6px}
+.wild-layout footer button {
+  flex:auto;justify-content:center;background:white;height:41px;border-radius:16px;box-shadow:0 3px 0 #4a355020;
+}
+.wild-layout footer button:first-child {background:#bfdefb}
+.wild-layout footer button:last-child {background:#ffe39e}
+.wild-layout button[aria-pressed=true] {outline:3px solid #bd427c}
+.wild-layout button:disabled {opacity:.52;cursor:default}
+.wild-layout button:enabled:hover {filter:brightness(.97)}
+.wild-dialog {
+  position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3cqw;
+  background:#fff7e9f5;text-align:center;padding:5cqw;font-size:4.2cqw;line-height:1.25;
+}
+.wild-dialog small {color:#35765b;letter-spacing:.14em;font-weight:900;font-size:3.2cqw}
+.wild-dialog h2 {font-size:8cqw}
+.wild-dialog p {font-size:3.8cqw;margin-bottom:2cqw}
+.wild-dialog button {
+  width:100%;padding:3cqw;background:#bdeed5;border:2px solid white;box-shadow:0 3px 0 #4a355022;border-radius:4cqw;
+}
+.wild-dialog button:nth-of-type(2) {background:#ffdb99}
+.wild-dialog button:nth-of-type(3) {background:#fcd2e5}
+.wild-card {display:flex;align-items:center;gap:2cqw;text-align:left;font-size:3.65cqw;font-weight:500;min-height:24cqw}
+.wild-card strong {display:block;font-size:4.6cqw;font-weight:900;margin-bottom:.6cqw}
+.wild-card b,.wild-card kbd {background:#fff9;border-radius:50%;display:grid;place-items:center;flex:none}
+.wild-card b {width:11cqw;height:11cqw;font-size:7cqw}
+.wild-card kbd {width:6cqw;height:6cqw;font-weight:900}
+@container (max-height: 470px) and (min-width: 490px) {
+  .wild-layout {width:96cqw;grid-template-columns:1fr min(52cqw,66cqh);grid-template-rows:auto auto;max-width:620px;column-gap:12px}
+  .wild-frame {grid-column:2;grid-row:1/3;width:100%}
+  .wild-layout header {align-self:end}
+  .wild-layout footer {flex-wrap:wrap;align-self:start}
+  .wild-layout footer button {height:34px}
+  .wild-nav h1 {font-size:1.12em}
+  .wild-nav button {font-size:11px}
+  .wild-badges {height:66px;flex-direction:column;justify-content:center}
+}
+
+@media (max-width: 380px) {
+  .play-hud { gap:5px; padding-inline:9px }
+  .play-hud-score {font-size:18px}
+  .play-actionbar {gap:4px}
+  .play-actionbar button {padding-inline:3px;gap:3px}
+}
+@media (min-width: 480px) and (max-height: 520px) {
+  .game-header-inner {padding-block:2px}
+  .game-main {padding:6px;gap:10px}
+  .play-column {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) min(45vw,calc((100dvh - 62px)*.7));
+    align-content:center;justify-content:center;column-gap:10px;row-gap:7px;
+    max-width:760px;margin-inline:auto;
+  }
+  .play-column > .playfield-frame {grid-column:2;grid-row:1/5;width:100%}
+  .play-column > :not(.playfield-frame) {grid-column:1;margin:0 auto}
+  .play-hud {max-width:420px;gap:4px;padding:4px 8px}
+  .play-hud-score {font-size:18px}
+  .play-dock {gap:4px}
+  .play-dock-btn {padding:3px;justify-content:center;min-height:44px}
+  .play-dock-body {gap:3px}
+  .play-actionbar {gap:4px}
+  .play-actionbar button {padding-inline:3px;gap:2px}
+}
+@container (max-height: 340px) {
+  .playfield-frame > div:has(>h2) {padding:6px}
+  .playfield-frame > div:has(>h2) h2 {font-size:10cqw;line-height:1.15}
+  .playfield-frame > div:has(>h2) p {display:none}
+  .playfield-frame > div:has(>h2) button {padding:8px 2px;font-size:7cqw}
+  .title-overlay {padding:6px}
+  .title-overlay .title-links {display:none}
+  .title-overlay .title-actions {gap:4px}
+}
+
+.wild-badges div button {display:grid;place-items:center}
+.game-main > aside, .game-main > aside > *, .play-column {min-width:0}
+@media (max-width: 380px) {
+  .game-header-inner {gap:8px;padding-inline:10px}
+  .game-main {padding-inline:8px}
+  .game-main > aside > * {padding-inline:10px}
+  .game-main > aside {overflow-wrap:anywhere}
+  .game-main > aside > div > div {flex-wrap:wrap}
+  .wild-layout footer button {font-size:11px; gap:2px}
+}
