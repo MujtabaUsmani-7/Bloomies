@@ -1,0 +1,56 @@
+<style>
+body:has(#bloomies-home){overflow:hidden!important}
+#bloomies-home{display:flex!important;flex-direction:column;background:#fff6ec!important;height:100dvh!important}
+#bloomies-home>iframe{position:static!important;flex:1;height:0!important;min-height:0;width:100%!important}
+#garden-nav,#garden-choice{display:flex;align-items:center;justify-content:center;gap:16px;background:#fffaf1;color:#432f48;font:600 14px/1.35 system-ui;padding:8px;position:relative;z-index:2}
+#garden-nav a,#garden-choice a{color:#763257;text-decoration:underline;text-underline-offset:3px}
+#garden-nav strong{font: bold 20px Georgia;color:#34624e}
+#garden-nav button,#garden-choice button{font:inherit;color:#234934;background:#def3dc;border:0;padding:6px 10px;border-radius:15px;cursor:pointer}
+#garden-choice{flex-wrap:wrap;font-size:13px;gap:8px}
+#garden-slot{background:#fffaf1;text-align:center;font:11px/16px system-ui;color:#59455d;padding-bottom:4px}
+#garden-slot iframe{display:block!important;position:static!important;width:320px!important;height:50px!important;margin:auto;border:0}
+#garden-choice[hidden],#garden-slot[hidden]{display:none!important}
+.post-body{line-height:1.7!important;color:#44344b!important}
+.post-body h2,.post-title{color:#38624b!important}
+.post-body table{border-collapse:collapse;width:100%}
+.post-body td,.post-body th{padding:7px;border:1px solid #d3dfd5}
+.post-body tr:nth-child(even){background:#f2faef}
+@media(max-width:550px){#garden-nav{gap:10px;font-size:12px}#garden-nav strong{font-size:16px}#garden-nav button{padding:6px}#garden-nav .wide{display:none}}
+</style>
+<script>
+(function(){
+function setup(){
+ const origin='https://bloomies.mustacreations.workers.dev';
+ const game=document.querySelector('iframe[src="'+origin+'/"]');
+ if(!game||document.getElementById('garden-nav'))return;
+ const home=document.getElementById('bloomies-home');
+ const host=home||game.parentElement;
+ const nav=document.createElement('nav');
+ nav.id='garden-nav';
+ nav.innerHTML='<strong>&#10047; Bloomies</strong><a href="/2026/12/how-to-play-bloomies-calm-guide-to.html">Guide</a><a href="/2026/12/the-bloomies-flower-guide-all-11-stages.html">Flowers</a><a class="wide" href="/2026/12/7-bloomies-tips-that-actually-raise.html">Tips</a><a class="wide" href="/p/contact.html">Contact</a><a href="/p/privacy-policy.html">Privacy</a><button type="button">Ads off</button>';
+ const choice=document.createElement('div'),slot=document.createElement('div');
+ choice.id='garden-choice';slot.id='garden-slot';slot.hidden=true;
+ choice.innerHTML='<span>Allow Adsterra ads and cookies for this visit? <a href="/p/privacy-policy.html" target="_blank" rel="noopener">Details</a></span><button>Allow</button><button>No thanks</button>';
+ if(home)host.prepend(nav,choice,slot);else host.before(nav,choice,slot);
+ let allowed=false,started=false;
+ function render(){
+   if(!allowed||!started||innerWidth<320){slot.hidden=true;slot.replaceChildren();return}
+   if(slot.childElementCount)return;
+   const ad=document.createElement('iframe');
+   ad.title='Advertisement';ad.width='320';ad.height='50';
+   ad.setAttribute('sandbox','allow-scripts allow-popups allow-popups-to-escape-sandbox');
+   ad.srcdoc='<style>body{margin:0;overflow:hidden}</style><script>atOptions={key:"c660d0c2a6d019532b7f6dffe05d7a0b",format:"iframe",height:50,width:320,params:{}};<\/script><script data-cfasync="false" src="https://bauval.org/22/c660d0c2a6d019532b7f6dffe05d7a0b"><\/script>';
+   slot.textContent='Advertisement';slot.hidden=false;slot.append(ad);
+ }
+ function select(value){allowed=value;choice.hidden=true;nav.querySelector('button').textContent=value?'Turn ads off':'Ads off';render()}
+ nav.querySelector('button').onclick=()=>{if(allowed)select(false);else choice.hidden=!choice.hidden};
+ choice.querySelector('button').onclick=()=>select(true);
+ choice.lastElementChild.onclick=()=>select(false);
+ window.addEventListener('message',e=>{
+   if(e.origin!==origin||e.source!==game.contentWindow||e.data?.type!=='bloomies:round'||!['start','replay'].includes(e.data.phase))return;
+   started=true;choice.hidden=true;render();
+ });
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+})();
+</script>
