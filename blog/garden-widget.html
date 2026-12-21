@@ -7,7 +7,7 @@ body:has(#bloomies-home){overflow:hidden!important}
 #garden-nav strong{font: bold 20px Georgia;color:#34624e}
 #garden-nav button,#garden-choice button{font:inherit;color:#234934;background:#def3dc;border:0;padding:6px 10px;border-radius:15px;cursor:pointer}
 #garden-choice{flex-wrap:wrap;font-size:13px;gap:8px}
-#garden-slot{background:#fffaf1;text-align:center;font:11px/16px system-ui;color:#59455d;padding-bottom:4px}
+#garden-slot{flex:none;border-block:1px solid #e7dfcc;background:#fffaf1;text-align:center;font:11px/16px system-ui;color:#59455d;padding-bottom:4px}
 #garden-slot iframe{display:block!important;position:static!important;width:320px!important;height:50px!important;margin:auto;border:0}
 #garden-choice[hidden],#garden-slot[hidden]{display:none!important}
 .post-body{line-height:1.7!important;color:#44344b!important}
@@ -19,7 +19,7 @@ body:has(#bloomies-home){overflow:hidden!important}
 #garden-nav{flex-wrap:wrap;gap:6px 12px}
 #garden-nav details{position:relative}
 #garden-nav summary{cursor:pointer;color:#763257}
-#garden-nav details div{position:absolute;right:0;top:calc(100% + 6px);background:#fffaf1;padding:10px 18px;border-radius:14px;box-shadow:0 5px 18px #432f4830;display:grid;gap:14px}
+#garden-nav details div{width:max-content;max-width:92vw;position:absolute;right:0;top:calc(100% + 6px);background:#fffaf1;padding:10px 18px;border-radius:14px;box-shadow:0 5px 18px #432f4830;display:grid;gap:14px}
 #garden-nav{z-index:3}
 #garden-nav .mobile{display:none}
 #garden-slot iframe{max-width:none!important}
@@ -35,31 +35,42 @@ function setup(){
  const host=home||game.parentElement;
  const nav=document.createElement('nav');
  nav.id='garden-nav';
- nav.innerHTML='<strong>&#10047; Bloomies</strong><a href="/2026/12/how-to-play-bloomies-calm-guide-to.html">Guide</a><a href="/2026/12/the-bloomies-flower-guide-all-11-stages.html">Flowers</a><a class="wide" href="/2026/12/7-bloomies-tips-that-actually-raise.html">Tips</a><a class="wide" href="/p/contact.html">Contact</a><a href="/p/privacy-policy.html">Privacy</a><button type="button">Ads off</button>';
+ nav.innerHTML='<strong>&#10047; Bloomies</strong><a href="/2026/12/how-to-play-bloomies-calm-guide-to.html">Guide</a><a href="/2026/12/the-bloomies-flower-guide-all-11-stages.html">Flowers</a><a class="wide" href="/2026/12/7-bloomies-tips-that-actually-raise.html">Tips</a><a class="wide" href="/p/contact.html">Contact</a><a href="/p/privacy-policy.html">Privacy</a>';
  // Move Blogger's floating shortcuts off the power-ups and bottom toolbar.
  const links=document.querySelector('.bloomies-home-links');
- if(home && links){
+ {
    const menu=document.createElement('details');
    menu.innerHTML='<summary>More</summary><div><a class="mobile" href="/2026/12/the-bloomies-flower-guide-all-11-stages.html">Flowers</a><a class="mobile" href="/2026/12/7-bloomies-tips-that-actually-raise.html">Tips</a></div>';
    const items=menu.querySelector('div');
-   for(const link of [...links.querySelectorAll('a')])items.append(link);
-   nav.querySelector('a[href="/p/contact.html"]')?.remove();
+   if(links)for(const link of [...links.querySelectorAll('a')])items.append(link);
+   const settings=document.createElement('button');
+   settings.type='button';settings.textContent='Privacy settings';
+   settings.onclick=()=>{menu.open=false;choice.hidden=false;choice.querySelector('button').focus()};
+   items.append(settings);
+   if(links)nav.querySelector('a[href="/p/contact.html"]')?.remove();
    nav.querySelector('a[href*="flower-guide"]')?.classList.add('desktop');
-   nav.querySelector('button').before(menu);
-   links.remove();
+   nav.append(menu);
+   links?.remove();
    document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false});
    window.addEventListener('blur',()=>{menu.open=false});
  }
  const choice=document.createElement('div'),slot=document.createElement('div');
  choice.id='garden-choice';slot.id='garden-slot';slot.hidden=true;
- choice.innerHTML='<span>Allow Adsterra ads and cookies for this visit? <a href="/p/privacy-policy.html" target="_blank" rel="noopener">Details</a></span><button>Allow</button><button>No thanks</button>';
+ choice.innerHTML='<span>Allow Adsterra ads and cookies on this browser? <a href="/p/privacy-policy.html" target="_blank" rel="noopener">Details</a></span><button>Allow</button><button>No thanks</button>';
  if(home)host.prepend(nav,choice,slot);else host.before(nav,choice,slot);
- let allowed=false,started=false,attempted=false,observer,timer;
+ const key='bloomies_ad_consent_v1';
+ let saved=null;
+ try{saved=localStorage.getItem(key)}catch{}
+ let allowed=saved==='yes',started=false,attempted=false,observer,timer;
+ choice.hidden=allowed||saved==='no';
+ slot.setAttribute('aria-label','Advertisement');
  function clearSlot(){
    observer?.disconnect();clearTimeout(timer);slot.hidden=true;slot.replaceChildren();
  }
  function render(){
-   if(!allowed||!started||innerWidth<320){clearSlot();return}
+   if(!allowed||!started){clearSlot();return}
+   if(innerWidth<320){slot.hidden=true;return}
+   if(slot.querySelector('iframe')){slot.hidden=false;return}
    if(attempted)return;
    attempted=true;
    // Load the network tag directly on the approved Blogger domain, after consent.
@@ -74,19 +85,25 @@ function setup(){
      const frame=slot.querySelector('iframe');
      if(!frame||!allowed)return;
      frame.title='Advertisement';
-     slot.hidden=false;observer.disconnect();clearTimeout(timer);
+     slot.hidden=innerWidth<320;observer.disconnect();clearTimeout(timer);
    });
    observer.observe(slot,{childList:true,subtree:true});
    timer=setTimeout(clearSlot,10000);
    slot.append(tag);
  }
- function select(value){if(!value && allowed){attempted=false}allowed=value;choice.hidden=true;nav.querySelector('button').textContent=value?'Turn ads off':'Ads off';render()}
- nav.querySelector('button').onclick=()=>{if(allowed)select(false);else choice.hidden=!choice.hidden};
+ function select(value){
+   allowed=value;
+   if(!allowed)attempted=false;
+   try{localStorage.setItem(key,value?'yes':'no')}catch{}
+   choice.hidden=true;
+   render();
+ }
+ window.addEventListener('resize',render);
  choice.querySelector('button').onclick=()=>select(true);
  choice.lastElementChild.onclick=()=>select(false);
  window.addEventListener('message',e=>{
    if(e.origin!==origin||e.source!==game.contentWindow||e.data?.type!=='bloomies:round'||!['start','replay'].includes(e.data.phase))return;
-   started=true;choice.hidden=true;render();
+   started=true;render();
  });
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();

@@ -1,3 +1,4 @@
+import { notifyBlogRound } from './game/blogRound';
 import { WildGarden } from './wild/WildGarden';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -196,13 +197,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
   const startNewRun = useCallback(
     async (targetMode: LeaderboardMode, allowInterstitial = false) => {
-      // Notify only the approved host. Gameplay never waits for a response.
-      if (!progress.adsRemoved && window.location.origin === 'https://bloomies.mustacreations.workers.dev' && window.parent !== window) {
-        window.parent.postMessage(
-          { type: 'bloomies:round', phase: allowInterstitial ? 'replay' : 'start' },
-          'https://bloomiesgarden.blogspot.com'
-        );
-      }
+      notifyBlogRound(targetMode, allowInterstitial, progress.adsRemoved);
       if (adsAvailable && allowInterstitial && !progress.adsRemoved && progress.gameOversSinceAd >= 3) {
         await portalAds.showInterstitialAd();
         setProgress((prev) => ({ ...prev, gameOversSinceAd: 0 }));

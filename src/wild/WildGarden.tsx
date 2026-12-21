@@ -1,3 +1,4 @@
+import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
 import { Coins, Flower2, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
 import { portalAds } from '../game/ads';
@@ -88,6 +89,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const [s,update]=useState<Snapshot>();
   useEffect(()=>{
     soundEngine.setSettings(progress.soundEnabled,progress.hapticsEnabled);
+    notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
     game.current=run;update(run.snapshot());
     return attach(canvas.current!,run);
