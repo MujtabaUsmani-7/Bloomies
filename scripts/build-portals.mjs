@@ -82,8 +82,11 @@ function listFiles(dir, relBase = '') {
   return out;
 }
 
-function writeZip(sourceDir, zipPath) {
-  const files = listFiles(sourceDir);
+function writeZip(sourceDir, zipPath, portal) {
+  // Hosting rules and the shared Blogger leaderboard config do not belong in portal uploads.
+  const files = listFiles(sourceDir).filter(({ rel }) =>
+    rel !== '_headers' && (!portal || rel !== 'config.js')
+  );
   const now = new Date();
   const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const dosDate = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
@@ -196,7 +199,7 @@ if (!pokiHtml.includes('poki-sdk.js') || pokiHtml.includes('crazygames-sdk')) {
 
 console.log('\n[build-portals] Variants ready:');
 for (const variant of variants) {
-  const { count, bytes } = writeZip(path.join(ROOT, variant.dir), path.join(ROOT, variant.zip));
+  const { count, bytes } = writeZip(path.join(ROOT, variant.dir), path.join(ROOT, variant.zip), variant.name !== 'itch');
   console.log(
     `  ${variant.zip.padEnd(26)} ${String(count).padStart(2)} files  ${(bytes / 1024).toFixed(1)} KB  (from ${variant.dir}/)`
   );
