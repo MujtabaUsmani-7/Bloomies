@@ -17,6 +17,8 @@ import { drawFlower, drawPotAndBackdrop } from '../game/renderer';
 import { soundEngine } from '../game/sound';
 import { GameMode, GameState, HudSnapshot, PotSkinDef, PowerUpType } from '../game/types';
 
+const DROP_INTERVAL_MS = 600;
+
 interface FlowerEntity {
   body: Matter.Body;
   stage: number;
@@ -338,7 +340,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         aimX: PLAYFIELD_WIDTH / 2,
         currentStage: first,
         queuedStage: second,
-        lastDropAt: 0,
+        lastDropAt: -DROP_INTERVAL_MS,
         dropCount: 0,
         score: 0,
         combo: 1,
@@ -553,7 +555,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
       const tick = (now: number) => {
         rafId = requestAnimationFrame(tick);
-        const dtMs = Math.min(32, now - lastTime);
+        const dtMs = Math.max(0, Math.min(32, now - lastTime));
         lastTime = now;
 
         const sim = simRef.current;
@@ -569,8 +571,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
         // Resize canvas cleanly for Retina DPR
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const targetW = PLAYFIELD_WIDTH * dpr;
-        const targetH = PLAYFIELD_HEIGHT * dpr;
+        const targetW = Math.round(PLAYFIELD_WIDTH * dpr);
+        const targetH = Math.round(PLAYFIELD_HEIGHT * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
@@ -578,13 +580,14 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
         // Step physics only while PLAYING and not covered by a modal / ad break
         if (runActive && !sim.gameOverTriggered) {
-          Matter.Engine.update(sim.engine, dtMs);
-
-          // Resolve queued merges outside Matter step
-          if (sim.pendingMerges.length > 0) {
-            const batch = sim.pendingMerges.splice(0, sim.pendingMerges.length);
-            for (const [idA, idB] of batch) {
-              performMerge(idA, idB);
+          // Split slow frames so contacts and merges resolve before the next step.
+          const steps = Math.ceil(dtMs / (1000 / 60));
+          for (let step = 0; step < steps; step++) {
+            Matter.Engine.update(sim.engine, dtMs / steps);
+            if (sim.pendingMerges.length) {
+              for (const [idA, idB] of sim.pendingMerges.splice(0)) {
+                performMerge(idA, idB);
+              }
             }
           }
 
@@ -593,7 +596,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             sim.combo = 1;
           }
 
-          // 3-Second Overflow Rule check
+          // Check the configured overflow grace period
           let overflowing = false;
           sim.flowers.forEach((f) => {
             if (now - f.bornAt > 1150) {
@@ -714,7 +717,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.restore();
 
           // Waiting flower bobbing gently at dropper
-          const canDrop = now - sim.lastDropAt >= 360;
+          const canDrop = now - sim.lastDropAt >= DROP_INTERVAL_MS;
           ctx.save();
           ctx.globalAlpha = canDrop ? 1 : 0.45;
           drawFlower(ctx, sim.currentStage, clampedAimX, DROPPER_Y, dropDef.radius, 0, 1, 1, now, false);
@@ -852,7 +855,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
 
       const now = performance.now();
-      if (now - sim.lastDropAt < 600) return;
+      if (now - sim.lastDropAt < DROP_INTERVAL_MS) return;
 
       const def = FLOWER_STAGES[sim.currentStage];
       const minX = POT_WALL_THICKNESS + def.radius + 4;
