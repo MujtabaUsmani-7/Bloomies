@@ -214,8 +214,10 @@ and all Adsterra banner slots:
 | `postEnd` | Every blog post, at the end of the article | 320×50 |
 
 `gameTop` uses the existing Adsterra banner unit. The other three are built but stay
-off until each gets **its own new Adsterra Display Banner unit key** pasted into the
-`UNITS` block at the top of the widget. Never reuse one banner code in two placements
+off until each gets **its own new Adsterra Display Banner unit** added to the
+`UNITS` block at the top of the widget (paste the unit key into `key`, and if its
+script URL uses a different domain/path than `https://bauval.org/22/`, put that prefix
+into `base`). Never reuse one banner code in two placements
 (duplicate units on one page can error or stay blank). Only blog posts get the
 in-article placements; About, Contact, Privacy and the home overlay do not add extras.
 

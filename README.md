@@ -57,8 +57,8 @@ only loaded by the neutral (itch/blog) variant — see `public/config.js`.
   `localStorage`).
 - **Shared global board (free):** follow [`LEADERBOARD_SETUP.md`](LEADERBOARD_SETUP.md)
   to deploy `backend/apps-script/Code.gs` as a Google Apps Script web app backed by a
-  Google Sheet, then point the game at the `/exec` URL either by editing `config.js`
-  (`leaderboardUrl`) or by appending `?lb=<url>` to the game URL.
+  Google Sheet, then point the game at the `/exec` URL by editing `config.js`
+  (`leaderboardUrl`) served alongside the deployed build.
 
 The client lives in `src/game/leaderboard.ts`; it uses a CORS `fetch` first and falls back
 to JSONP automatically, caches boards for 24 hours, and keeps local history as an offline

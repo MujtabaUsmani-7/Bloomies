@@ -22,7 +22,7 @@ class ClassList{
 class El{
   constructor(tag,doc){
     this.tagName=String(tag).toUpperCase();this.doc=doc;this.children=[];this.parentNode=null;
-    this.hidden=false;this.style={};this.dataset={};this.attrs={};this.classList=new ClassList();
+    this.hidden=false;this.style={_m:{},setProperty(k,v){this._m[k]=v},getPropertyValue(k){return this._m[k]||''}};this.dataset={};this.attrs={};this.classList=new ClassList();
     this._text='';this.id='';this.className='';this.src='';this.type='';this._html='';
   }
   get textContent(){return this.children.length?this.children.map(c=>c.textContent).join(''):this._text}
@@ -181,6 +181,8 @@ for(const mode of ['classic','daily','wild']){
   a.run(mode);assert.equal(a.loads().length,0,'round start before consent loads nothing');
   a.allow();
   assert.deepEqual(a.loads(),['https://bauval.org/22/'+OLD_KEY]);
+  assert.equal(a.slot.style.getPropertyValue('--ad-w'),'320px');
+  assert.equal(a.slot.style.getPropertyValue('--ad-h'),'50px');
   assert.equal(a.slot.hidden,false);assert.equal(a.choice.hidden,true);
   a.run(mode,true);a.timers.advance(2000);
   assert.equal(a.loads().length,1,'one placement, no reload on replay');
@@ -226,6 +228,8 @@ for(const mode of ['classic','daily','wild']){
   assert.equal(p.loads().length,0,'nothing loads before consent');
   p.allow();
   assert.deepEqual(p.loads().map(s=>s.replace('https://bauval.org/22/','')),['test-gameBottom'],'bottom placement loads after Allow; top waits for a round');
+  assert.equal(p.slotBottom.style.getPropertyValue('--ad-w'),'320px');
+  assert.equal(p.slotBottom.style.getPropertyValue('--ad-h'),'50px');
   p.run('classic');p.timers.advance(2000);
   assert.deepEqual(p.loads().map(s=>s.replace('https://bauval.org/22/','')),['test-gameBottom',OLD_KEY],'top placement loads when a round starts');
   assert.equal(p.slot.hidden,false);assert.equal(p.slotBottom.hidden,false);
@@ -251,6 +255,10 @@ for(const mode of ['classic','daily','wild']){
   assert.equal(p.loads().length,1,'first placement loads right after Allow');
   p.timers.advance(2000);
   assert.deepEqual(p.loads().map(s=>s.replace('https://bauval.org/22/','')),['test-postMid','test-postEnd'],'second placement follows 600ms later');
+  assert.equal(p.mid.style.getPropertyValue('--ad-w'),'300px');
+  assert.equal(p.mid.style.getPropertyValue('--ad-h'),'250px');
+  assert.equal(p.end.style.getPropertyValue('--ad-w'),'320px');
+  assert.equal(p.end.style.getPropertyValue('--ad-h'),'50px');
   assert.equal(p.mid.hidden,false);assert.equal(p.end.hidden,false);
 
   const p2=buildFixture({kind:'post',storage});

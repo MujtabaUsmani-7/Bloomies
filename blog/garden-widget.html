@@ -9,7 +9,7 @@ body:has(#bloomies-home){overflow:hidden!important}
 #garden-choice{flex-wrap:wrap;font-size:13px;gap:8px}
 .post-outer #garden-choice{border-radius:14px;margin:0 0 10px}
 .garden-ad{flex:none;position:relative;z-index:2;border-block:1px solid #e7dfcc;background:#fffaf1;text-align:center;font:11px/16px system-ui;color:#59455d;padding:4px 0}
-.garden-ad iframe{display:block!important;position:static!important;margin:auto;border:0;max-width:100%}
+.garden-ad iframe{display:block!important;position:static!important;width:var(--ad-w,320px)!important;height:var(--ad-h,50px)!important;margin:auto;border:0;max-width:100%}
 #garden-choice[hidden],.garden-ad[hidden]{display:none!important}
 .post-body .garden-ad{margin:22px auto;border:0;background:transparent;padding:0}
 .garden-ad-priv{text-align:center;margin:10px 0 0;font:12px/1.4 system-ui}
@@ -80,6 +80,8 @@ function createAds(slots,choice){
   }
   function load(s){
     const u=s.unit,el=s.el;
+    el.style.setProperty('--ad-w',u.w+'px');
+    el.style.setProperty('--ad-h',u.h+'px');
     el.hidden=false;el.textContent='Advertisement';
     window.atOptions={key:u.key,format:'iframe',height:u.h,width:u.w,params:{}};
     const tag=document.createElement('script');

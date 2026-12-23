@@ -137,17 +137,17 @@ Leave `leaderboardUrl` as `''` to stay in local-only mode. A game loaded **witho
 reachable endpoint never breaks: it simply shows the device-only board.
 
 > **itch.io note:** if you upload `bloomies-itch.zip` to itch.io and embed the itch
-> player, the zip's own `config.js` is what the itch build uses (there is no `?lb=`
-> override for that copy). To enable the global board on itch, set `leaderboardUrl` in
-> `public/config.js` and rebuild the zip. For the blog iframe, host `dist-itch/` on your
-> own HTTPS static host and use the `?lb=` parameter or edit `config.js` there.
+> player, the zip's own `config.js` is what the itch build uses. To enable the global
+> board on itch, set `leaderboardUrl` in `public/config.js` and rebuild the zip. For the
+> blog/game iframe, edit the deployed `config.js` (`dist-itch/config.js`) on your static
+> host to change the endpoint. The game does not read a `?lb=` query override.
 
 ---
 
 ## Step 5 — Test it end to end
 
-1. Open the game (locally: `npm run dev`, then append `?lb=<your /exec URL>` to the
-   `http://localhost:3000/` address — or configure the endpoint in `config.js`).
+1. Open the game (locally: `npm run dev`), set `leaderboardUrl` in
+   `public/config.js` to your `/exec` URL, then reload the page.
 2. Open **Leaderboard** from the top nav, the title screen, or the game-over card.
 3. Play a run, let it end, and confirm the game-over card shows
    `Posted! Global rank #N` and the modal lists your entry with a **You** chip.
