@@ -202,8 +202,24 @@ are plenty — stacking everything tends to hurt bounce rates and can trip quali
 
 ### Blogger / Blogspot
 
-Blogger is the easiest for Adsterra because widgets let you add scripts without touching
-the theme XML.
+**Live setup on bloomiesgarden.blogspot.com:** `blog/garden-widget.html` is installed as
+an HTML/JavaScript gadget in the theme. It adds the top nav, the cookie/ads consent bar
+and all Adsterra banner slots:
+
+| Placement (`UNITS` name) | Where it shows | Size |
+|---|---|---|
+| `gameTop` | Above the game on the home overlay and Play page (after a round starts) | 320×50 |
+| `gameBottom` | Play page, right below the game buttons (after consent, when scrolled into view) | 320×50 |
+| `postMid` | Every blog post, before its second section heading | 300×250 |
+| `postEnd` | Every blog post, at the end of the article | 320×50 |
+
+`gameTop` uses the existing Adsterra banner unit. The other three are built but stay
+off until each gets **its own new Adsterra Display Banner unit key** pasted into the
+`UNITS` block at the top of the widget. Never reuse one banner code in two placements
+(duplicate units on one page can error or stay blank). Only blog posts get the
+in-article placements; About, Contact, Privacy and the home overlay do not add extras.
+
+The older per-post workflow below still works if you prefer pasting codes by hand:
 
 **A. Banners and Native units inside the game post**
 
