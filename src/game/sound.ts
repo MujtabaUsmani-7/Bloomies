@@ -23,13 +23,17 @@ interface SfxPool {
   volume: number;
 }
 
+export function hasGardenMusic() {
+  return typeof document !== 'undefined' && document.documentElement?.dataset?.music === 'garden';
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private adMuted = false;
   private hapticsEnabled = true;
 
-  // Playgama-only HTMLAudio playback (real BGM + compressed SFX files).
+  // Shared music loop; only Playgama uses recorded effects.
   private fileAudioReady = false;
   private bgm: HTMLAudioElement | null = null;
   private sfxPools: Partial<Record<FileSfxName, SfxPool>> = {};
@@ -42,7 +46,9 @@ class SoundEngine {
     // iOS Safari can interrupt the AudioContext (phone call, backgrounding, app switch).
     // Resuming from a user gesture (touchend/click) restores sound on the next interaction.
     if (typeof document !== 'undefined') {
+      this.documentHidden = document.visibilityState === 'hidden';
       const resumeOnGesture = () => {
+        if (hasGardenMusic()) this.startMusic();
         const ctx = this.ctx;
         if (!ctx || this.adMuted || !this.enabled) return;
         const state = ctx.state as string;
@@ -50,6 +56,7 @@ class SoundEngine {
           ctx.resume().catch(() => {});
         }
       };
+      document.addEventListener('keydown', resumeOnGesture);
       document.addEventListener('touchend', resumeOnGesture, { passive: true });
       document.addEventListener('click', resumeOnGesture, { passive: true });
       document.addEventListener('visibilitychange', () => {
@@ -90,9 +97,9 @@ class SoundEngine {
     this.syncMusic();
   }
 
-  /** Begin/lazily resume the background music (Playgama build only). */
+  /** Begin/lazily resume the shared garden music. */
   public startMusic() {
-    if (!isPlaygamaBuild()) return;
+    if (!isPlaygamaBuild() && !hasGardenMusic()) return;
     this.musicStarted = true;
     this.ensureFileAudio();
     this.syncMusic();
@@ -104,7 +111,7 @@ class SoundEngine {
 
   private ensureFileAudio(): void {
     if (this.fileAudioReady) return;
-    if (!isPlaygamaBuild() || typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    if ((!isPlaygamaBuild() && !hasGardenMusic()) || typeof window === 'undefined' || typeof Audio === 'undefined') return;
     this.fileAudioReady = true;
     const base = './audio/';
 
@@ -113,6 +120,7 @@ class SoundEngine {
     bgm.preload = 'auto';
     bgm.volume = 0.5;
     this.bgm = bgm;
+    if (!isPlaygamaBuild()) return;
 
     (Object.keys(FILE_SFX) as FileSfxName[]).forEach((name) => {
       const def = FILE_SFX[name];

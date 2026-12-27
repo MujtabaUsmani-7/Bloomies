@@ -41,7 +41,7 @@ import {
   setGameLoadingProgress,
   usePlaygamaState,
 } from './game/playgama';
-import { soundEngine } from './game/sound';
+import { hasGardenMusic, soundEngine } from './game/sound';
 import { loadProgress, saveProgress } from './game/storage';
 import {
   GameMode,
@@ -592,7 +592,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
     >
       {/* Top Navigation Bar — 3-Zone Contract */}
       <header className="border-b border-[#4A3550]/10 bg-white/55 backdrop-blur-sm">
-        <div className="game-header-inner mx-auto flex max-w-[1160px] items-center justify-between gap-8 px-4 py-3 sm:px-6">
+        <div className="game-header-inner mx-auto flex max-w-[1160px] items-center justify-between gap-1 sm:gap-8 px-4 py-3 sm:px-6">
           {/* Zone 1: Single Brand Wordmark */}
           <button
             type="button"
@@ -651,6 +651,13 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
           {/* Zone 3: Primary Action + Playgama platform utility controls */}
           <div className="flex shrink-0 items-center gap-2">
+            {hasGardenMusic() && (
+              <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 lg:hidden"
+                aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
+                onClick={() => setProgress(prev => ({ ...prev, soundEnabled: !prev.soundEnabled }))}>
+                {progress.soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
+              </button>
+            )}
             {playgamaActive && (
               <>
                 {gameState === 'PLAYING' && (

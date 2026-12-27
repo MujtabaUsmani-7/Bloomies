@@ -1,11 +1,11 @@
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
-import { Coins, Flower2, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
+import { Coins, Flower2, Volume2, VolumeX, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
 import { AdBreakOverlay } from '../components/AdBreakOverlay';
 import { portalAds, type AdBreakPreviewState } from '../game/ads';
 import { getPlaygamaState, isPlaygamaMode, usePlaygamaState } from '../game/playgama';
-import { soundEngine } from '../game/sound';
-import { loadProgress } from '../game/storage';
+import { hasGardenMusic, soundEngine } from '../game/sound';
+import { loadProgress, saveProgress } from '../game/storage';
 import { FlowerThumbnail } from '../components/FlowerThumbnail';
 import { WildRun, owned, type Snapshot } from './run';
 import { render } from './render';
@@ -87,6 +87,16 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
 
 export function WildGarden({onExit}:{onExit:()=>void}){
   const [progress]=useState(loadProgress);
+  const [sound,setSound]=useState(progress.soundEnabled);
+  function toggleSound(){
+    const enabled=!sound;
+    setSound(enabled);
+    soundEngine.setSettings(enabled,progress.hapticsEnabled);
+    saveProgress({...loadProgress(),soundEnabled:enabled});
+  }
+  useEffect(()=>{
+    soundEngine.setSettings(sound,progress.hapticsEnabled);
+  },[sound,progress.hapticsEnabled]);
   const [iteration,replay]=useState(0);
   const canvas=useRef<HTMLCanvasElement>(null);
   const game=useRef<WildRun|null>(null);
@@ -101,7 +111,6 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const playgamaActive=playgama.active;
   const playgamaTouch=playgamaActive&&(playgama.deviceType==='mobile'||playgama.deviceType==='tablet');
   useEffect(()=>{
-    soundEngine.setSettings(progress.soundEnabled,progress.hapticsEnabled);
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
     game.current=run;update(run.snapshot());
@@ -133,6 +142,9 @@ export function WildGarden({onExit}:{onExit:()=>void}){
         <div className="wild-row wild-nav">
           <button aria-label="Back to gardens" onClick={onExit}><ChevronLeft size={19}/>Gardens</button>
           <h1>Wild Garden</h1>
+          {hasGardenMusic()&&<button style={{minWidth:34}} aria-label={sound?'Mute sound':'Enable sound'} onClick={toggleSound}>
+            {sound?<Volume2 size={17}/>:<VolumeX size={17}/>}
+          </button>}
           <button disabled={!active} aria-label="Pause" onClick={()=>game.current?.pause()}><Pause size={17}/></button>
         </div>
         {s&&<>

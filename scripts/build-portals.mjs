@@ -62,7 +62,7 @@ function variantHtml(baseHtml, variant) {
   let html = baseHtml;
   if (variant === 'itch') {
     // Neutral build for itch.io + blog iframe embedding: no portal SDKs, runtime config.js.
-    html = html.replace(CG_SDK_BLOCK, '');
+    html = html.replace(CG_SDK_BLOCK, '').replace('<html ', '<html data-music="garden" ');
     html = html.replace(/([ \t]*)(<script type="module")/, `$1${CONFIG_SCRIPT}$2`);
   } else if (variant === 'poki') {
     html = html.replace(CG_SDK_BLOCK, POKI_SDK_BLOCK);
@@ -217,6 +217,10 @@ for (const variant of variants) {
     fs.rmSync(targetDir, { recursive: true, force: true });
     fs.cpSync(DIST, targetDir, { recursive: true });
     fs.writeFileSync(path.join(targetDir, 'index.html'), variant.html, 'utf8');
+    if (variant.name === 'itch') {
+      fs.mkdirSync(path.join(targetDir, 'audio'), { recursive: true });
+      fs.copyFileSync(path.join(PLAYGAMA_SRC, 'audio/bgm.mp3'), path.join(targetDir, 'audio/bgm.mp3'));
+    }
     if (variant.name === 'playgama') {
       // Prune hosting/SEO files that are not part of the Playgama archive.
       for (const rel of PLAYGAMA_EXCLUDE_FILES) {
