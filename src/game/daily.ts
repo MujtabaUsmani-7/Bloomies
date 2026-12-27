@@ -77,5 +77,6 @@ export function freeDrop(highest: number, previous = -1, before = -2, rng = Math
 }
 
 export const missions = [
-  {goal:1, bonus:10}, {goal:5, bonus:15}, {goal:15, bonus:25}, {goal:30, bonus:50}
+  {goal:1, bonus:10}, {goal:5, bonus:15}, {goal:15, bonus:25}, {goal:30, bonus:50},
+  {goal:50, bonus:60}, {goal:75, bonus:75}, {goal:100, bonus:100}
 ];

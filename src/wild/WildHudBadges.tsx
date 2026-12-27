@@ -1,4 +1,5 @@
 import { createElement, useState } from 'react';
+import { W } from './wildConfig';
 import { cards, type Card } from './modifiers';
 import type { Snapshot } from './run';
 
@@ -6,6 +7,8 @@ export function WildHudBadges({state}:{state:Snapshot}){
   const [tip,setTip]=useState<Card|null>(null);
   return <div className="wild-row wild-badges">
     <span>{state.level}/4 · {state.arena}</span>
+    {!state.active.length && <span>{!state.matches ? 'Match twins · +5 coins' :
+      state.matches%5 + '/5 pairs · +' + W.refill + ' coins'}</span>}
     <div>
       {state.active.map(k=><button key={k} aria-label={cards[k].name+' — '+cards[k].text}
         onPointerEnter={e=>{if(e.pointerType==='mouse')setTip(k)}}

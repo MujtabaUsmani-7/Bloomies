@@ -41,6 +41,14 @@ export class WildRun {
   current=freeDrop(0);
   next=freeDrop(0);
   matches=0;
+  rainClaimed=false;
+  grantRain(){
+    if(this.disposed||this.rainClaimed)return;
+    this.rainClaimed=true;
+    this.stock.rain++;
+    this.dirty=true;
+    this.flush();
+  }
   score=0;coins=0;drops=0;highest=0;danger=0;time=0;phaseMs=0;age=0;chain=1;
   lastDrop=-W.dropMs; aim=210;
   power:PowerUpType|null=null;
@@ -82,7 +90,7 @@ export class WildRun {
     M.Events.on(this.engine,'collisionStart',this.listener);
   }
   snapshot(){
-    return {phase:this.phase,paused:this.paused,score:this.score,coins:this.coins,chain:this.chain,
+    return {matches:this.matches,drops:this.drops,rainClaimed:this.rainClaimed,phase:this.phase,paused:this.paused,score:this.score,coins:this.coins,chain:this.chain,
       stock:{...this.stock},power:this.power,arena:this.field.name,level:this.field.level,
       active:keys.filter(k=>this.mods[k]),hand:this.hand,record:{...this.record},next:this.next,
       nextCurse:dropTraits(this.drops+2,this.mods).curse};

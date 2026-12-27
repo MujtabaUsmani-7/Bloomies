@@ -18,6 +18,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
+import { RainOffer } from './components/RainOffer';
 import { AdBreakOverlay } from './components/AdBreakOverlay';
 import { BeeIcon } from './components/BeeIcon';
 import { BloomiesCanvas, BloomiesCanvasHandle } from './components/BloomiesCanvas';
@@ -148,6 +149,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   const [lastRun, setLastRun] = useState<LastRunState | null>(null);
   const [todayKey, setTodayKey] = useState(() => getTodayDateKey());
   const [discoveryBanner, setDiscoveryBanner] = useState<number | null>(null);
+  const [rainClaimed, setRainClaimed] = useState(false);
   const [guided, setGuided] = useState(false);
   const [reward, setReward] = useState(0);
   const count = progress.mission?.day === todayKey ? progress.mission.count : 0;
@@ -252,7 +254,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (gardenOverlayOpen || platformPaused) return;
+      if (event.repeat || gardenOverlayOpen || platformPaused || portalAds.busy) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
@@ -262,6 +264,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
       if (key === 'p' || (key === 'escape' && !playgamaActive)) {
         if (gameState === 'PLAYING') {
           event.preventDefault();
+          portalAds.manualPause();
           setGameState('PAUSED');
         } else if (gameState === 'PAUSED') {
           event.preventDefault();
@@ -310,6 +313,9 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
       setLastRun(null);
       setLeaderboardHighlightTs(null);
       const teach = targetMode === 'classic' && progressRef.current.totalMerges === 0;
+      portalAds.beginRound();
+      setRainClaimed(false);
+      setReward(0);
       setGuided(teach);
       canvasRef.current?.resetRun(targetMode, teach);
       setGameState('PLAYING');
@@ -322,6 +328,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
       const matched = isNewMerge && !powerUp;
       const day = getTodayDateKey();
       if (matched) setGuided(false);
+      setTodayKey(day);
       if (coinsEarned > 0) {
         setRunCoinsEarned((prev) => prev + coinsEarned);
       }
@@ -603,13 +610,21 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           : 'Saved to this device’s leaderboard.';
   const lesson = guided && hud.dropCount < 2;
   const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop' : '2/2 · Drop its twin in the same spot')
-    : hud.dropCount === 0 ? 'Aim and release to drop · Match twins' : '';
+    : hud.dropCount === 0 ? 'Aim and release to drop · Match twins'
+    : hud.dropCount < 5 && guided ? 'Match two of the same kind to grow'
+    : hud.dropCount === 5 ? 'Keep blooms below the dotted line' : '';
+  const mergesLeft = nextMission ? nextMission.goal - count : 0;
+  const replayGoal = nextMission
+    ? mergesLeft + ' more ' + (mergesLeft === 1 ? 'merge' : 'merges') + ' for +' + nextMission.bonus + ' coins'
+    : 'Daily goals complete!';
   const goalText = nextMission
     ? count + '/' + nextMission.goal + (nextMission.goal === 1 ? ' merge' : ' merges') + ' · +' + nextMission.bonus + ' coins'
     : 'Daily goals complete!';
 
   return (
+    <>
     <div
+      inert={adPreview.active || platformPaused}
       className="safe-area-page min-h-screen flex flex-col"
       style={{
         background: `linear-gradient(180deg, ${activeSkin.backdropTop} 0%, ${activeSkin.backdropBottom} 100%)`,
@@ -677,7 +692,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           {/* Zone 3: Primary Action + Playgama platform utility controls */}
           <div className="flex shrink-0 items-center gap-2">
             {!playgamaActive && gameState === 'PLAYING' && (
-              <button type="button" aria-label="Pause game" onClick={() => setGameState('PAUSED')}
+              <button type="button" aria-label="Pause game" onClick={() => { portalAds.manualPause(); setGameState('PAUSED'); }}
                 className="flex h-10 w-10 items-center justify-center rounded-xl bg-white lg:hidden">
                 <Pause size={17} />
               </button>
@@ -694,7 +709,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                 {gameState === 'PLAYING' && (
                   <button
                     type="button"
-                    onClick={() => setGameState('PAUSED')}
+                    onClick={() => { portalAds.manualPause(); setGameState('PAUSED'); }}
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
                     aria-label="Pause game"
                   >
@@ -775,7 +790,9 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
               {gameState === 'PLAYING' && !gameFrozen && !activePowerUp && !hud.isDanger && (
                 reward ? <strong>Goal reached! +{reward} coins</strong> :
                 discoveryBanner !== null ? <strong>{FLOWER_STAGES[discoveryBanner].name} unlocked · +15 coins</strong> :
-                tip ? <strong>{tip}</strong> : <span>Today · {goalText}</span>
+                tip ? <strong>{tip}</strong> : <span className="merge-track">Today · {goalText}
+                  {nextMission && <progress aria-label="Daily merges" value={count} max={nextMission.goal} />}
+                </span>
               )}
             </div>
           )}
@@ -871,17 +888,15 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
             {/* Pause Overlay */}
             {gameState === 'PAUSED' && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center rounded-3xl bg-[#FFF8F2]/90 p-6 text-center backdrop-blur-xs">
+              <div className="garden-pause absolute inset-0 flex flex-col items-center rounded-3xl bg-[#FFF8F2]/95 text-center backdrop-blur-xs">
                 <h2 className="font-display text-3xl font-extrabold text-[#4A3550]">Garden Paused</h2>
-                <p className="mt-1.5 text-sm text-[#4A3550]/75">
-                  Take a breath. Your flowers are resting safely.
-                </p>
+                <span className="mt-1 text-xs font-bold text-[#235c48]">{replayGoal}</span>
                 {(!playgamaActive || (!playgamaTouch && !platformPaused)) && (
                   <p className="mt-1 text-[11px] font-semibold text-[#4A3550]/55">
                     {playgamaActive ? 'Press P to resume' : 'Press P or Esc to resume'}
                   </p>
                 )}
-                <div className="mt-6 flex w-full max-w-[230px] flex-col gap-2.5">
+                <div className="mt-3 flex w-full max-w-[230px] flex-col gap-2">
                   <button
                     type="button"
                     onClick={() => setGameState('PLAYING')}
@@ -889,6 +904,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                   >
                     Resume Growing
                   </button>
+                  {hud.dropCount > 0 && <RainOffer claimed={rainClaimed} grant={() => {
+                    setRainClaimed(true);
+                    setProgress(prev => ({ ...prev, powerUps: { ...prev.powerUps, rain: prev.powerUps.rain + 1 } }));
+                  }} />}
                   <button
                     type="button"
                     onClick={() => startNewRun(mode)}
@@ -959,6 +978,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                     </div>
                   )}
 
+                  <strong className="mt-2 text-xs text-[#235c48]">{replayGoal}</strong>
                   <div className="gameover-actions mt-4 flex w-full max-w-[280px] flex-col gap-2">
                     {!usedSecondChance && adsAvailable && (
                       <button
@@ -1117,7 +1137,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                 {gameState === 'PLAYING' && (
                   <button
                     type="button"
-                    onClick={() => setGameState('PAUSED')}
+                    onClick={() => { portalAds.manualPause(); setGameState('PAUSED'); }}
                     className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
                     aria-label="Pause game"
                   >
@@ -1245,7 +1265,8 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
         onClose={() => setShowShare(false)}
       />
 
-      <AdBreakOverlay preview={adPreview} />
     </div>
+    <AdBreakOverlay preview={adPreview} />
+    </>
   );
 }

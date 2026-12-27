@@ -3,6 +3,7 @@ import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
 import { Coins, Flower2, Volume2, VolumeX, Pause, ChevronLeft, CloudRain, Sun } from 'lucide-react';
 import { BeeIcon } from '../components/BeeIcon';
+import { RainOffer } from '../components/RainOffer';
 import { AdBreakOverlay } from '../components/AdBreakOverlay';
 import { portalAds, type AdBreakPreviewState } from '../game/ads';
 import { getPlaygamaState, isPlaygamaMode, usePlaygamaState } from '../game/playgama';
@@ -27,7 +28,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   let gesture:{id:number;point:Point;phase:string}|undefined;
   function pointer(e:PointerEvent){
     if(e.isPrimary===false || (e.type==='pointerdown' && e.button>0))return;
-    if(getPlaygamaState().paused||run.paused||(!run.canPlay&&!run.fever))return;
+    if(portalAds.busy||getPlaygamaState().paused||run.paused||(!run.canPlay&&!run.fever))return;
     const rect=canvas.getBoundingClientRect();
     const p={x:(e.clientX-rect.left)*420/rect.width,y:(e.clientY-rect.top)*600/rect.height};
     const a=run.field,world={x:a.mid+(p.x-210)*a.zoom,y:590+(p.y-590)*a.zoom};
@@ -57,12 +58,12 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   window.addEventListener('blur',()=>{gesture=undefined},options);
   window.addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(portalAds.busy||getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(import.meta.env.DEV){
       if(e.shiftKey&&['d','v','f','p'].includes(key)){if(!e.repeat)WildRun.debug(run,key);return}
     }
     if(run.phase==='draft'){if(!e.repeat)run.choose(Number(key)-1);return}
-    if(key==='p'||(key==='escape'&&!isPlaygamaMode())){if(!e.repeat)run.pause();gesture=undefined;return}
+    if(key==='p'||(key==='escape'&&!isPlaygamaMode())){if(!e.repeat){if(!run.paused)portalAds.manualPause();run.pause()}gesture=undefined;return}
     if(!run.canPlay)return;
     if(key==='arrowleft'||key==='arrowright'){
       run.aim=run.field.aim(run.aim+(key==='arrowleft'?-14:14),run.radius(run.current));
@@ -78,7 +79,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   let last=performance.now(),frame=0;
   function loop(now:number){
     const phase=run.phase;
-    if(getPlaygamaState().paused)gesture=undefined;
+    if(portalAds.busy||getPlaygamaState().paused)gesture=undefined;
     else run.tick(now-last);
     last=now;
     if(run.paused||phase!==run.phase)gesture=undefined;
@@ -125,6 +126,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const playgamaTouch=playgamaActive&&(playgama.deviceType==='mobile'||playgama.deviceType==='tablet');
   useEffect(()=>{
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
+    portalAds.beginRound();
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
     if(iteration===bonusRun.current)run.coins=50;
     game.current=run;update(run.snapshot());
@@ -162,7 +164,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           {(playgamaActive||hasGardenMusic())&&<button style={{minWidth:34}} aria-label={sound?'Mute sound':'Enable sound'} onClick={toggleSound}>
             {sound?<Volume2 size={17}/>:<VolumeX size={17}/>}
           </button>}
-          <button disabled={!active} aria-label="Pause" onClick={()=>game.current?.pause()}><Pause size={17}/></button>
+          <button disabled={!active} aria-label="Pause" onClick={()=>{portalAds.manualPause();game.current?.pause()}}><Pause size={17}/></button>
         </div>
         {s&&<>
           <div className="wild-row wild-score">
@@ -176,7 +178,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
       <section className="wild-frame">
         <canvas ref={canvas} tabIndex={0} aria-label={playgamaTouch?'Wild Garden. Drag to aim and release to drop. Use the Pause button to pause.':'Wild Garden. Aim with arrows and drop with Space. Pause with P.'}/>
         {s?.phase==='draft'&&<DraftModal hand={s.hand} choose={i=>game.current?.choose(i)}/>}
-        {s&&(over||s.paused)&&<div className="wild-dialog" role="dialog" aria-label={over?'Game over':'Paused'}>
+        {s&&(over||s.paused)&&<div className="wild-dialog wild-break" role="dialog" aria-label={over?'Game over':'Paused'}>
           <small>WILD GARDEN · LOCAL RECORDS</small>
           <h2>{over?'Garden full!':'Paused'}</h2>
           <strong>{s.score} points · Best {Math.max(s.score,s.record.best)}</strong>
@@ -186,6 +188,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
             'Match twins to grow. Nearby twins sprout vines. Hit a Daisy with a fast Marigold to make a Snapdragon. Match two Golden Lotuses to start Fever.'}</p>}
           {!over&&!playgamaTouch&&<p style={{opacity:.7,fontSize:12}}>{playgamaActive?'Press P to resume':'Press P or Esc to resume'}</p>}
           {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
+          {!over&&s.drops>0&&<RainOffer claimed={s.rainClaimed} grant={()=>game.current?.grantRain()}/>}
           <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
           {over&&playgamaActive&&portalAds.isRewardedAvailable()&&
             <button disabled={blocked} onClick={bonusReplay}>Watch ad · Replay with 50 Wild coins</button>}

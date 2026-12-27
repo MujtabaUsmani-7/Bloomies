@@ -7,7 +7,7 @@ import { soundEngine } from './sound';
 
 export type PortalPlatform = 'poki' | 'crazygames' | 'playgama' | 'standalone';
 
-export type RewardPlacement = 'second_chance' | 'double_coins' | 'bonus_coins';
+export type RewardPlacement = 'second_chance' | 'double_coins' | 'bonus_coins' | 'rain_refill';
 
 export interface AdBreakPreviewState {
   active: boolean;
@@ -67,6 +67,28 @@ class PortalAdService {
   private initialized = false;
   private isPlayingSignalActive = false;
   private previewListener: PreviewListener | null = null;
+  private activeSince = 0;
+  private playMs = 0;
+  private pauseBreakUsed = false;
+  private nextBreakAt = 0;
+
+  public beginRound() {
+    this.activeSince = performance.now();
+    this.playMs = 0;
+    this.pauseBreakUsed = false;
+  }
+
+  // Only a deliberate player pause qualifies. Backgrounding, SDK pauses,
+  // menus and time watching ads never advance the gameplay clock.
+  public manualPause() {
+    if (this.platform !== 'playgama' || !this.isPlayingSignalActive) return;
+    this.gameplayStop();
+    if (this.pauseBreakUsed || this.playMs < 150_000 || !this.isInterstitialAvailable()) return;
+    if (this.adInFlight || performance.now() < this.nextBreakAt) return;
+    this.pauseBreakUsed = true;
+    void this.showInterstitialAd('manual_pause');
+  }
+
   private adInFlight = false;
   private playgamaListenersAttached = false;
   private playgamaInterstitialWaiters: Array<(state: PlaygamaAdState) => void> = [];
@@ -86,6 +108,8 @@ class PortalAdService {
   }
 
   /** True when rewarded ads are actually available on the current platform. */
+  get busy() { return this.adInFlight; }
+
   public isRewardedAvailable(): boolean {
     if (this.platform === 'playgama') {
       const bridge = getPlaygamaBridge();
@@ -174,6 +198,7 @@ class PortalAdService {
         if (i < 0) return;
         waiters.splice(i, 1);
         window.clearTimeout(timer);
+        if (opened || earned) this.nextBreakAt = performance.now() + 120_000;
         resolve(earned);
       };
       const arm = (ms: number) => {
@@ -181,13 +206,15 @@ class PortalAdService {
         timer = window.setTimeout(finish, ms);
       };
       const onState = (state: PlaygamaAdState) => {
+        if (state === 'failed') earned = false;
         if (state === 'closed' || state === 'failed') finish();
         else if (state === 'opened' && !opened && !earned) {
           opened = true;
           arm(120_000);
         } else if (state === 'rewarded' && kind === 'rewarded' && !earned) {
           earned = true;
-          arm(5000);
+          // A rewarded event can precede dismissal by an entire end card.
+          arm(120_000);
         }
       };
       waiters.push(onState);
@@ -239,6 +266,7 @@ class PortalAdService {
 
   public gameplayStart() {
     if (this.isPlayingSignalActive) return;
+    this.activeSince = performance.now();
     this.isPlayingSignalActive = true;
     if (!this.initialized) return;
     this.sendGameplayStart();
@@ -246,6 +274,7 @@ class PortalAdService {
 
   public gameplayStop() {
     if (!this.isPlayingSignalActive) return;
+    this.playMs += performance.now() - this.activeSince;
     this.isPlayingSignalActive = false;
     if (!this.initialized) return;
     this.sendGameplayStop();
@@ -290,6 +319,7 @@ class PortalAdService {
     const labels: Record<RewardPlacement, string> = {
       second_chance: 'Second Chance — Clear Top Row',
       double_coins: 'Double Coins Bonus',
+      rain_refill: '+1 Rain',
       bonus_coins: '+50 Blossom Coins',
     };
 
@@ -330,7 +360,8 @@ class PortalAdService {
     return rewarded;
   }
 
-  public async showInterstitialAd(): Promise<void> {
+  public async showInterstitialAd(placement: 'game_over' | 'manual_pause' = 'game_over'): Promise<void> {
+    if (this.platform === 'playgama' && performance.now() < this.nextBreakAt) return;
     if (this.adInFlight) return;
     if (this.platform === 'playgama' && !this.isInterstitialAvailable()) return;
     this.adInFlight = true;
@@ -345,7 +376,7 @@ class PortalAdService {
         this.setPortalAdOverlay(true, 'interstitial', '');
         portalAdShown = true;
         soundEngine.setAdMuted(true);
-        await this.requestPlaygamaAd('interstitial', 'game_over');
+        await this.requestPlaygamaAd('interstitial', placement);
       } else if (this.platform === 'poki' && window.PokiSDK) {
         await window.PokiSDK.commercialBreak(() => {
           soundEngine.setAdMuted(true);

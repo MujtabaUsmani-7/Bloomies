@@ -8,16 +8,20 @@ from playwright.sync_api import sync_playwright
 mock = """
 const query=new URLSearchParams(location.search), listeners={};
 window.calls=[];
+const realNow=performance.now.bind(performance);
+window.advance=0;
+performance.now=()=>realNow()+window.advance;
 window.emit=(e,v)=>listeners[e]?.(v);
 const on=(e,f)=>listeners[e]=f, hang=()=>new Promise(()=>{});
 function show(kind,key){
   calls.push(key);
   const event=kind+'_state_changed';
   if(window.stall)return;
+  if(window.failAd){emit(event,'failed');return}
   emit(event,'opened');
   setTimeout(()=>{
     if(kind==='rewarded'&&!window.skip)emit(event,'rewarded');
-    emit(event,'closed');
+    if(!window.holdEndCard)emit(event,'closed');
   },80);
 }
 window.bridge={
@@ -118,7 +122,39 @@ def test(browser,w,h,touch):
             click('^Pause')
             pause(True)
             pause(False)
+            assert page.evaluate("!calls.includes('manual_pause')")
             click('^Resume')
+            page.wait_for_function("calls.at(-1)==='gameplay_started'")
+            page.evaluate("window.advance+=155000")
+            click('^Pause')
+            page.wait_for_function("calls.includes('manual_pause')")
+            button('^Resume').wait_for()
+            page.wait_for_timeout(180)
+            page.screenshot(path=f'../rain-{mode}-{w}.png')
+            offer='Watch ad.*Rain'
+            for flag in ['failAd','skip']:
+                page.evaluate('k=>window[k]=true',flag)
+                click(offer)
+                page.get_by_text('Ad incomplete',exact=False).wait_for()
+                page.evaluate('k=>window[k]=false',flag)
+                assert button(offer).is_enabled()
+            if not touch and mode=='Play Classic':
+                page.evaluate('window.holdEndCard=true')
+                click(offer)
+                assert page.locator('.safe-area-page').evaluate('el=>el.inert')
+                page.keyboard.press('p')
+                page.wait_for_timeout(5400)
+                assert page.get_by_role('dialog',name='Advertisement').is_visible()
+                page.evaluate("window.holdEndCard=false;emit('rewarded_state_changed','closed')")
+            else:
+                click(offer)
+            page.get_by_text('+1 Rain added',exact=True).wait_for()
+            click('^Resume')
+            click('^Pause')
+            assert not button(offer).count()
+            assert page.evaluate("calls.filter(k=>k==='manual_pause').length===1")
+            click('^Resume')
+            assert page.evaluate("calls.filter(x=>x==='rain_refill').length===3")
             assert not errors,errors
             print(w,h,mode,'drop, pause and resume passed',flush=True)
         # Selecting a power-up must never release the queued bloom on pointerup.

@@ -603,3 +603,22 @@ html.playgama-mode .play-dock {max-width:100%}
   .garden-scene[data-skin=rooftop] > svg:first-child {opacity:.76}
   .garden-scene {opacity:.72}
 }
+
+.garden-pause,.wild-dialog.wild-break {
+  overflow-y:auto; justify-content:safe center; padding:12px;
+}
+.garden-pause > *, .wild-dialog.wild-break > * { flex-shrink:0 }
+.garden-pause .rain-offer,.wild-dialog.wild-break .rain-offer {
+  border-radius:15px; padding:10px; background:#d5edff; color:#214e72;
+  font-size:14px; font-weight:800; border:1px solid #99cdef;
+}
+.merge-track {display:flex;align-items:center;gap:8px}
+.merge-track progress {width:42px;height:6px;border:0;border-radius:8px;overflow:hidden;accent-color:#338060}
+.merge-track progress::-webkit-progress-bar {background:#d9e6db}
+.merge-track progress::-webkit-progress-value {background:#338060;border-radius:8px}
+@media(max-height:500px),(max-width:360px) {
+  .merge-track progress {display:none}
+  .garden-pause h2 {font-size:20px;line-height:1.2}
+  .garden-pause button {padding:7px}
+  .wild-dialog.wild-break {gap:1.5cqw}
+}
