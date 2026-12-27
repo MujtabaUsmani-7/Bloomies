@@ -306,7 +306,7 @@ function attachSaveFlushListeners(): void {
  * Playgama build. Initializes Bridge, reads platform.language, loads saved
  * progress through Bridge Storage, and subscribes to audio/pause events.
  */
-export async function initPlaygamaRuntime(): Promise<boolean> {
+export async function initPlaygamaRuntime(onInitialized: () => void): Promise<boolean> {
   if (!isPlaygamaBuild()) return false;
   const bridge = window.bridge as PlaygamaBridge;
   if (typeof document !== 'undefined') {
@@ -317,6 +317,7 @@ export async function initPlaygamaRuntime(): Promise<boolean> {
   try {
     await bounded(bridge.initialize(), 8000);
     initialized = true;
+    onInitialized();
 
     if (typeof document !== 'undefined') {
       document.documentElement.lang = 'en';

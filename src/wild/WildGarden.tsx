@@ -103,7 +103,15 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const [s,update]=useState<Snapshot>();
   const playgama=usePlaygamaState();
   const [ad,setAd]=useState<AdBreakPreviewState>();
-  const lastAdRun=useRef(-1);
+  const lastAdRun=useRef<WildRun|null>(null);
+  const bonusRun=useRef(-1);
+  async function bonusReplay(){
+    const current=game.current;
+    if(!current||current.phase!=='gameover'||!await portalAds.showRewardedAd('bonus_coins'))return;
+    if(game.current!==current)return;
+    bonusRun.current=iteration+1;
+    replay(iteration+1);
+  }
   useEffect(()=>{
     portalAds.setPreviewListener(setAd);
     return ()=>portalAds.setPreviewListener(null);
@@ -113,6 +121,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   useEffect(()=>{
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
+    if(iteration===bonusRun.current)run.coins=50;
     game.current=run;update(run.snapshot());
     return attach(canvas.current!,run);
   },[iteration,progress]);
@@ -131,8 +140,10 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   },[active]);
   const over=s?.phase==='gameover';
   useEffect(()=>{
-    if(!over||!playgamaActive||lastAdRun.current===iteration||!portalAds.isInterstitialAvailable())return;
-    lastAdRun.current=iteration;
+    const current=game.current;
+    // On replay the previous snapshot can outlive its run by one React commit.
+    if(!over||!playgamaActive||!current||current.phase!=='gameover'||lastAdRun.current===current||!portalAds.isInterstitialAvailable())return;
+    lastAdRun.current=current;
     void portalAds.showInterstitialAd();
   },[over,playgamaActive,iteration]);
   return <main className="safe-area-page wild-page">
@@ -170,6 +181,8 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           {!over&&!playgamaTouch&&<p style={{opacity:.7,fontSize:12}}>{playgamaActive?'Press P to resume':'Press P or Esc to resume'}</p>}
           {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
           <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
+          {over&&playgamaActive&&portalAds.isRewardedAvailable()&&
+            <button disabled={blocked} onClick={bonusReplay}>Watch ad · Replay with 50 Wild coins</button>}
           <button onClick={onExit}>All gardens</button>
         </div>}
       </section>

@@ -64,3 +64,18 @@ export function pickDropStage(rng: () => number, dropIndex: number, highestStage
   }
   return poolSize - 1;
 }
+
+// Keep the calendar challenge's existing weighted draws. In free play, draw
+// from all four basic stages immediately and avoid streaks of three or more.
+export function freeDrop(highest: number, previous = -1, before = -2, rng = Math.random) {
+  const pool = highest >= 4 ? 5 : 4;
+  const excluded = previous === before ? previous : -1;
+  const weights = DROP_WEIGHTS.slice(0, pool).map((w,i) => i === excluded ? 0 : w);
+  let roll = rng() * weights.reduce((sum,w) => sum+w, 0);
+  for (let i=0; i<pool; i++) if ((roll -= weights[i]) < 0) return i;
+  return 0;
+}
+
+export const missions = [
+  {goal:1, bonus:10}, {goal:5, bonus:15}, {goal:15, bonus:25}, {goal:30, bonus:50}
+];

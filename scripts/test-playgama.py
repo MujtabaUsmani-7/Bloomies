@@ -40,6 +40,7 @@ def test(browser,w,h,touch):
     page=browser.new_page(viewport={'width':w,'height':h},is_mobile=touch,has_touch=touch)
     page.set_default_timeout(5000)
     errors=[]
+    if touch: page.add_init_script('delete CanvasRenderingContext2D.prototype.roundRect')
     page.on('pageerror',lambda e: errors.append(str(e)))
     def serve(route):
         url=route.request.url
@@ -71,7 +72,7 @@ def test(browser,w,h,touch):
             page.wait_for_function("calls.includes('game_ready')")
             assert page.evaluate("calls.filter(x=>x==='game_ready').length")==1
     def drop():
-        b=page.locator('canvas:visible').first.bounding_box()
+        b=page.locator('canvas[aria-label]:visible').bounding_box()
         x,y=b['x']+b['width']/2,b['y']+b['height']/2
         assert 0<x<w and 0<y<h,(w,h,b)
         page.touchscreen.tap(x,y) if touch else page.mouse.click(x,y)
@@ -81,6 +82,7 @@ def test(browser,w,h,touch):
     try:
         start()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        page.screenshot(path=f'../pg-menu-{w}.png')
         click('Mute sound')
         page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1||'{}').soundEnabled===false")
         start()
@@ -95,6 +97,18 @@ def test(browser,w,h,touch):
             click(mode)
             page.wait_for_timeout(350)
             drop()
+            if mode=='Play Classic':
+                page.get_by_text('2/2 · Drop its twin',exact=False).wait_for()
+                page.wait_for_timeout(750)
+                drop()
+                page.get_by_text('Goal reached!',exact=False).wait_for()
+                page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1).mission.count===1")
+                assert page.evaluate("JSON.parse(localStorage.bloomies_garden_progress_v1).coins>=160")
+                page.screenshot(path=f'../pg-merge-{w}.png')
+            if mode=='Wild Garden':
+                page.wait_for_timeout(750)
+                drop()
+                page.wait_for_function("JSON.parse(localStorage.bloomies_wild_records_v1||'{}').best>0")
             if not touch: page.keyboard.press('ArrowRight')
             assert page.evaluate("calls.includes('gameplay_started')")
             pause(True)
@@ -128,6 +142,16 @@ def test(browser,w,h,touch):
                 click('Second Chance')
                 button('^Pause').wait_for()
                 assert page.evaluate("calls.includes('second_chance')")
+            elif mode=='Wild Garden':
+                page.evaluate('window.skip=true')
+                click('Replay with 50')
+                page.wait_for_timeout(250)
+                button('Play Again').wait_for()
+                page.evaluate('window.skip=false')
+                click('Replay with 50')
+                button('^Pause').wait_for()
+                page.locator('.wild-score').get_by_text('50',exact=True).wait_for()
+                assert page.evaluate("calls.filter(k=>k==='game_over').length")==1
             else:
                 click('Play Again')
                 button('^Pause').wait_for()
@@ -139,7 +163,10 @@ def test(browser,w,h,touch):
             page.evaluate('window.forceLoss=true')
             page.get_by_role('dialog',name='Advertisement').wait_for()
             page.get_by_role('dialog',name='Advertisement').wait_for(state='hidden',timeout=15000)
+            page.evaluate('window.forceLoss=false')
             click('Play Again')
+            button('^Pause').wait_for()
+            assert page.evaluate("calls.filter(k=>k==='game_over').length")==1
             for failure in ['read','init','missing']:
                 old=page.evaluate('localStorage.bloomies_garden_progress_v1')
                 start('?'+failure)

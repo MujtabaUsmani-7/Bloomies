@@ -1,7 +1,7 @@
 import M from 'matter-js';
 import { FLOWER_STAGES as flowers, POT_SKINS } from '../game/flowers';
 import type { PotSkinId, PowerUpType } from '../game/types';
-import { pickDropStage } from '../game/daily';
+import { freeDrop } from '../game/daily';
 import { getBridgeValue, isPlaygamaMode, setBridgeValue } from '../game/playgama';
 import { soundEngine as audio } from '../game/sound';
 import { W, clamp, dist, type Point, type WildPhase } from './wildConfig';
@@ -38,8 +38,9 @@ export class WildRun {
   paused=false;
   mods=fresh();
   hand:Card[]=[];
-  current=pickDropStage(Math.random,0,0);
-  next=pickDropStage(Math.random,1,0);
+  current=freeDrop(0);
+  next=freeDrop(0);
+  matches=0;
   score=0;coins=0;drops=0;highest=0;danger=0;time=0;phaseMs=0;age=0;chain=1;
   lastDrop=-W.dropMs; aim=210;
   power:PowerUpType|null=null;
@@ -61,6 +62,10 @@ export class WildRun {
   private disposed=false;
   private listener:(e:M.IEventCollision<M.Engine>)=>void;
   constructor(skin:PotSkinId,private notify:(s:Snapshot)=>void){
+    if(!this.record.best){
+      this.current=Math.floor(Math.random()*3);
+      this.next=this.current;
+    }
     this.field=arena(1,skin);
     M.Composite.add(this.engine.world,this.field.wall);
     // Record contacts before Matter resolves velocities. Never modify the world in the callback.
@@ -132,8 +137,9 @@ export class WildRun {
     this.aim=this.field.aim(this.aim,this.radius(this.current));
     const b=this.spawn(this.current,{x:this.aim,y:W.spawnY},traits);
     if(traits.meteor)M.Body.setVelocity(b,{x:0,y:W.meteorSpeed});
+    const previous=this.current;
     this.lastDrop=this.time;this.current=this.next;
-    this.next=pickDropStage(Math.random,this.drops+1,this.highest);
+    this.next=freeDrop(this.highest,this.current,previous);
     audio.playDrop();this.dirty=true;this.flush();
   }
   get canPlay(){return !this.disposed&&!this.paused&&this.phase==='playing'}
@@ -211,6 +217,13 @@ export class WildRun {
         this.beginFever();
       }else{
         this.remove(a);this.remove(b);this.grow(u.stage+1,p);
+        this.matches++;
+        if(this.matches===1||this.matches%5===0){
+          const coins=this.matches===1?5:W.refill;
+          this.reward(0,coins);
+          this.say(this.matches+' matched · +'+coins+' wild coins');
+          if(this.matches===1)this.save();
+        }
       }
       return;
     }

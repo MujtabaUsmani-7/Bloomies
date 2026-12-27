@@ -1,3 +1,4 @@
+import { roundedPath } from '../game/roundedPath';
 import { FLOWER_STAGES, POT_TOP_Y, POT_WALL_THICKNESS, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from './flowers';
 import { PotSkinDef } from './types';
 
@@ -434,17 +435,17 @@ export function drawPotAndBackdrop(
   ctx.save();
   ctx.fillStyle = skin.interiorBg;
   ctx.beginPath();
-  ctx.roundRect(innerLeft, topY, innerWidth, innerHeight + 4, [6, 6, 28, 28]);
+  roundedPath(ctx, innerLeft, topY, innerWidth, innerHeight + 4, [6, 6, 28, 28]);
   ctx.fill();
 
   // Glass jar subtle reflection streaks
   if (skin.isGlass) {
     ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
     ctx.beginPath();
-    ctx.roundRect(innerLeft + 14, topY + 20, 12, innerHeight - 50, 6);
+    roundedPath(ctx, innerLeft + 14, topY + 20, 12, innerHeight - 50, 6);
     ctx.fill();
     ctx.beginPath();
-    ctx.roundRect(innerLeft + 34, topY + 34, 5, innerHeight - 88, 3);
+    roundedPath(ctx, innerLeft + 34, topY + 34, 5, innerHeight - 88, 3);
     ctx.fill();
   }
 
@@ -470,24 +471,24 @@ export function drawPotAndBackdrop(
 
   // Left wall
   ctx.beginPath();
-  ctx.roundRect(0, topY, wall, h - topY, [8, 0, 0, 26]);
+  roundedPath(ctx, 0, topY, wall, h - topY, [8, 0, 0, 26]);
   ctx.fill();
 
   // Right wall
   ctx.beginPath();
-  ctx.roundRect(w - wall, topY, wall, h - topY, [0, 8, 26, 0]);
+  roundedPath(ctx, w - wall, topY, wall, h - topY, [0, 8, 26, 0]);
   ctx.fill();
 
   // Bottom floor
   ctx.beginPath();
-  ctx.roundRect(0, h - wall - 6, w, wall + 6, [0, 0, 26, 26]);
+  roundedPath(ctx, 0, h - wall - 6, w, wall + 6, [0, 0, 26, 26]);
   ctx.fill();
 
   // Pot rim lip across left and right edges
   ctx.fillStyle = skin.potRimColor;
   ctx.beginPath();
-  ctx.roundRect(-2, topY - 4, wall + 8, 18, 9);
-  ctx.roundRect(w - wall - 6, topY - 4, wall + 8, 18, 9);
+  roundedPath(ctx, -2, topY - 4, wall + 8, 18, 9);
+  roundedPath(ctx, w - wall - 6, topY - 4, wall + 8, 18, 9);
   ctx.fill();
 
   // Subtle decorative trim on golden / rooftop / terracotta pots
@@ -523,7 +524,7 @@ export function renderShareCardDataUrl(params: {
   ctx.strokeStyle = 'rgba(74, 53, 80, 0.12)';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(48, 48, 704, 864, 36);
+  roundedPath(ctx, 48, 48, 704, 864, 36);
   ctx.fill();
   ctx.stroke();
 

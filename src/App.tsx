@@ -27,7 +27,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { PotSkinsModal } from './components/PotSkinsModal';
 import { ShareCardModal } from './components/ShareCardModal';
 import { AdBreakPreviewState, portalAds } from './game/ads';
-import { getTodayDateKey } from './game/daily';
+import { missions, getTodayDateKey } from './game/daily';
 import { FLOWER_STAGES, POT_SKINS, POWER_UP_META } from './game/flowers';
 import {
   addLocalScore,
@@ -84,12 +84,8 @@ export default function App() {
   useEffect(() => {
     if (!playgama.active) return;
     let cancelled = false;
-    const announceReady = async () => {
-      try {
-        await Promise.race([document.fonts?.ready, new Promise(resolve => setTimeout(resolve, 2500))]);
-      } catch {
-        // Fonts are optional for sending game_ready.
-      }
+    const announceReady = () => {
+      // Text can render with fallback fonts; do not stall game_ready on web fonts.
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (cancelled) return;
@@ -151,6 +147,21 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   const [lastRun, setLastRun] = useState<LastRunState | null>(null);
   const [todayKey, setTodayKey] = useState(() => getTodayDateKey());
   const [discoveryBanner, setDiscoveryBanner] = useState<number | null>(null);
+  const [guided, setGuided] = useState(false);
+  const [reward, setReward] = useState(0);
+  const count = progress.mission?.day === todayKey ? progress.mission.count : 0;
+  const nextMission = missions.find(m => m.goal > count);
+  const lastCount = useRef(count);
+  useEffect(() => {
+    const prize = missions.find(m => m.goal > lastCount.current && m.goal <= count);
+    lastCount.current = count;
+    if (prize) setReward(prize.bonus);
+  }, [count]);
+  useEffect(() => {
+    if (!reward) return;
+    const timer = setTimeout(() => setReward(0), 2300);
+    return () => clearTimeout(timer);
+  }, [reward]);
   const [runCoinsEarned, setRunCoinsEarned] = useState(0);
   const [adPreview, setAdPreview] = useState<AdBreakPreviewState>({
     active: false,
@@ -297,19 +308,26 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
       setDiscoveryBanner(null);
       setLastRun(null);
       setLeaderboardHighlightTs(null);
-      canvasRef.current?.resetRun(targetMode);
+      const teach = targetMode === 'classic' && progressRef.current.totalMerges === 0;
+      setGuided(teach);
+      canvasRef.current?.resetRun(targetMode, teach);
       setGameState('PLAYING');
     },
     [adsAvailable, progress.adsRemoved, progress.gameOversSinceAd, todayKey]
   );
 
   const handleFlowerDiscovered = useCallback(
-    (stage: number, isNewMerge: boolean, coinsEarned: number) => {
+    (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp = false) => {
+      const matched = isNewMerge && !powerUp;
+      const day = getTodayDateKey();
+      if (matched) setGuided(false);
       if (coinsEarned > 0) {
         setRunCoinsEarned((prev) => prev + coinsEarned);
       }
 
       setProgress((prev) => {
+        const count = (prev.mission?.day === day ? prev.mission.count : 0) + Number(matched);
+        const prize = matched ? missions.find(m => m.goal === count)?.bonus ?? 0 : 0;
         const alreadyUnlocked = prev.unlockedStages.includes(stage);
         const unlockedStages = alreadyUnlocked ? prev.unlockedStages : [...prev.unlockedStages, stage];
         const firstUnlockBonus = !alreadyUnlocked && isNewMerge ? 15 : 0;
@@ -334,7 +352,8 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           unlockedStages,
           highestStage: Math.max(prev.highestStage, stage),
           totalMerges: prev.totalMerges + (isNewMerge ? 1 : 0),
-          coins: prev.coins + coinsEarned + firstUnlockBonus,
+          mission: { day, count },
+          coins: prev.coins + coinsEarned + firstUnlockBonus + prize,
           stageMergeCounts: nextMergeCounts,
         };
       });
@@ -580,8 +599,12 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
         : lastRun.status === 'error'
           ? 'Couldn’t reach the global board.'
           : 'Saved to this device’s leaderboard.';
-  const showFirstDropHint =
-    gameState === 'PLAYING' && !gameFrozen && hud.dropCount === 0 && !activePowerUp;
+  const lesson = guided && hud.dropCount < 2;
+  const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop your first flower' : '2/2 · Drop its twin in the same spot')
+    : hud.dropCount === 0 ? 'Aim and release to drop · Match twins' : '';
+  const goalText = nextMission
+    ? count + '/' + nextMission.goal + (nextMission.goal === 1 ? ' merge' : ' merges') + ' · +' + nextMission.bonus + ' coins'
+    : 'Daily goals complete!';
 
   return (
     <div
@@ -762,13 +785,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
               onGameOver={handleGameOver}
             />
 
-            {/* First-drop hint for new players */}
-            {showFirstDropHint && (
-              <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3">
-                <div className="rounded-full bg-[#4A3550]/85 px-3.5 py-1.5 text-[11px] font-bold text-[#FFF8F2] shadow-md">
-                  Drag to aim, release to drop
-                  <span className={playgamaTouch ? 'hidden' : 'hidden sm:inline'}> · or ← → then Space</span>
-                </div>
+            {gameState === 'PLAYING' && !gameFrozen && !activePowerUp && !hud.isDanger && (
+              <div className="garden-goal" role="status">
+                {reward ? <strong>Goal reached! +{reward} coins</strong> :
+                  tip ? <strong>{tip}</strong> : <span>Today · {goalText}</span>}
               </div>
             )}
 
@@ -783,10 +803,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                     Grow the Golden Lotus
                   </h1>
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
-                    Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without letting the pot overflow.
+                    Match twins to grow all 11 blooms. Keep them below the rim.
                   </p>
                   <p className={`title-kbd-hint mt-1.5 text-[11px] font-semibold text-[#4A3550]/60 ${playgamaTouch ? 'hidden' : 'hidden sm:block'}`}>
-                    Keyboard: ← → to aim · Space to drop · P to pause
+                    Today · {goalText}
                   </p>
 
                   <div className="title-actions mt-6 flex w-full max-w-[260px] flex-col gap-2.5">
@@ -798,6 +818,9 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                       <Play className="h-4 w-4 fill-current" />
                       Play Classic Garden
                     </button>
+                    <button type="button" onClick={onWild} className="wild-feature">
+                      <span>✿ Wild Garden</span><small>Pick cards · Grow hybrids</small>
+                    </button>
                     <button
                       type="button"
                       onClick={() => startNewRun('daily')}
@@ -805,9 +828,6 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                     >
                       <Calendar className="h-4 w-4" />
                       Daily Garden ({todayKey.slice(5)})
-                    </button>
-                    <button type="button" onClick={onWild} className="min-h-[44px] rounded-2xl bg-[#b4edce] font-bold text-emerald-950 hover:bg-[#97e4bb]">
-                      <span aria-hidden>✿ </span>Wild Garden
                     </button>
                   </div>
 
@@ -941,7 +961,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                         className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-2xl border border-[#4A3550]/15 bg-white px-4 py-2.5 text-sm font-bold text-[#4A3550] hover:bg-[#FFF1E6] transition-colors"
                       >
                         <Sparkles className="h-4 w-4" />
-                        Watch Ad · Second Chance
+                        Watch Ad · Second Chance · Clear top row
                       </button>
                     )}
 
@@ -972,7 +992,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                         className="inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl border border-[#4A3550]/15 bg-white px-3 py-2.5 text-xs font-bold text-[#4A3550] hover:bg-[#FFF1E6] disabled:opacity-50 whitespace-nowrap"
                       >
                         <Coins className="h-3.5 w-3.5 text-[#D99B00]" />
-                        {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins'}
+                        {usedDoubleCoins ? '2x Coins Claimed' : 'Watch Ad · 2x Coins (+' + runCoinsEarned + ')'}
                       </button>
                     )}
 

@@ -37,6 +37,17 @@ with sync_playwright() as p:
             assert page.evaluate('tracks.length===0 && document.documentElement.scrollWidth<=innerWidth'),(w,h)
             click(mode)
             page.wait_for_function('tracks.length===1 && tracks[0].loop && !tracks[0].paused && tracks[0].currentTime>0.1')
+            field=page.locator('canvas[aria-label]:visible')
+            field.scroll_into_view_if_needed()
+            def drop():
+                field.tap() if touch else field.click()
+            drop()
+            if mode=='Play Classic':
+                page.get_by_text('Drop its twin',exact=False).wait_for()
+                page.wait_for_timeout(720)
+                drop()
+                page.get_by_text('Goal reached!',exact=False).wait_for()
+                page.wait_for_function('JSON.parse(localStorage.bloomies_garden_progress_v1).mission.count===1')
             click('Mute sound')
             page.wait_for_function('tracks[0].paused')
             page.reload()

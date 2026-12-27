@@ -1,3 +1,4 @@
+import { roundedPath } from '../game/roundedPath';
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import Matter from 'matter-js';
 import {
@@ -12,7 +13,7 @@ import {
   POT_TOP_Y,
   POT_WALL_THICKNESS,
 } from '../game/flowers';
-import { createSeededRng, getTodayDateKey, pickDropStage } from '../game/daily';
+import { freeDrop, createSeededRng, getTodayDateKey, pickDropStage } from '../game/daily';
 import { drawFlower, drawPotAndBackdrop } from '../game/renderer';
 import { soundEngine } from '../game/sound';
 import { GameMode, GameState, HudSnapshot, PotSkinDef, PowerUpType } from '../game/types';
@@ -54,7 +55,7 @@ interface FloatingCallout {
 }
 
 export interface BloomiesCanvasHandle {
-  resetRun: (mode: GameMode) => void;
+  resetRun: (mode: GameMode, tutorial?: boolean) => void;
   applyRain: () => boolean;
   grantSecondChance: () => void;
 }
@@ -69,7 +70,7 @@ interface BloomiesCanvasProps {
   onCancelPowerUp: () => void;
   onConsumePowerUp: (type: PowerUpType) => void;
   onHudUpdate: (hud: HudSnapshot) => void;
-  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number) => void;
+  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp?: boolean) => void;
   onGameOver: (finalHud: HudSnapshot) => void;
 }
 
@@ -227,7 +228,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       });
     };
 
-    const initWorld = (targetMode: GameMode) => {
+    const initWorld = (targetMode: GameMode, tutorial = false) => {
       const engine = Matter.Engine.create({
         gravity: { x: 0, y: 1.48, scale: 0.001 },
         positionIterations: 10,
@@ -282,8 +283,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ? createSeededRng(`bloomies_daily_${getTodayDateKey()}`)
           : () => Math.random();
 
-      const first = pickDropStage(rng, 0, 0);
-      const second = pickDropStage(rng, 1, 0);
+      const first = targetMode === "daily" ? pickDropStage(rng, 0, 0) : freeDrop(0);
+      const second = targetMode === "daily" ? pickDropStage(rng, 1, 0) : tutorial ? first : freeDrop(0);
 
       const flowers = new Map<number, FlowerEntity>();
       const pendingMerges: Array<[number, number]> = [];
@@ -338,7 +339,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         aimX: PLAYFIELD_WIDTH / 2,
         currentStage: first,
         queuedStage: second,
-        lastDropAt: 0,
+        lastDropAt: -600,
         dropCount: 0,
         score: 0,
         combo: 1,
@@ -457,8 +458,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
     };
 
     useImperativeHandle(ref, () => ({
-      resetRun(newMode: GameMode) {
-        initWorld(newMode);
+      resetRun(newMode: GameMode, tutorial = false) {
+        initWorld(newMode, tutorial);
       },
 
       applyRain() {
@@ -714,7 +715,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.restore();
 
           // Waiting flower bobbing gently at dropper
-          const canDrop = now - sim.lastDropAt >= 360;
+          const canDrop = now - sim.lastDropAt >= 600;
           ctx.save();
           ctx.globalAlpha = canDrop ? 1 : 0.45;
           drawFlower(ctx, sim.currentStage, clampedAimX, DROPPER_Y, dropDef.radius, 0, 1, 1, now, false);
@@ -804,7 +805,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.save();
           ctx.fillStyle = 'rgba(214, 40, 75, 0.92)';
           ctx.beginPath();
-          ctx.roundRect(PLAYFIELD_WIDTH / 2 - 64, DANGER_LINE_Y - 30, 128, 24, 12);
+          roundedPath(ctx, PLAYFIELD_WIDTH / 2 - 64, DANGER_LINE_Y - 30, 128, 24, 12);
           ctx.fill();
           ctx.fillStyle = '#FFFFFF';
           ctx.textAlign = 'center';
@@ -871,7 +872,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       propsRef.current.onFlowerDiscovered(sim.currentStage, false, 0);
 
       sim.currentStage = sim.queuedStage;
-      sim.queuedStage = pickDropStage(sim.rng, sim.dropCount + 1, sim.highestStage);
+      sim.queuedStage = propsRef.current.mode === 'daily'
+        ? pickDropStage(sim.rng, sim.dropCount + 1, sim.highestStage)
+        : freeDrop(sim.highestStage, sim.currentStage, entity.stage);
       pushHud();
     };
 
@@ -968,7 +971,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             maxLife: 1000,
           });
           soundEngine.playPowerUp('sunshine');
-          propsRef.current.onFlowerDiscovered(nextStage, true, 2);
+          propsRef.current.onFlowerDiscovered(nextStage, true, 2, true);
           propsRef.current.onConsumePowerUp('sunshine');
           pushHud();
         }

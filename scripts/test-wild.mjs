@@ -19,12 +19,31 @@ const load=dev=>{
   return mod.exports;
 };
 const {attach,App,DraftModal,WildHudBadges,WildRun,arena,wind,owned,recipe,recipes,meta,segmentHit,Fever,W,dist,dropTraits,detonate,tickHybrid,
-  fresh,soundEngine,createSeededRng,pickDropStage}=load(true);
+  fresh,soundEngine,createSeededRng,freeDrop,pickDropStage}=load(true);
 assert.equal(load(false).WildRun.debug,undefined);
 const saves=new Map();
 Object.defineProperty(globalThis,'localStorage',{value:{getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}});
 Math.random=createSeededRng('wild-regression');
 soundEngine.setSettings(false,false);
+const dailySequence = day => {
+  const rng=createSeededRng('bloomies_daily_'+day);
+  return Array.from({length:100},(_,i)=>pickDropStage(rng,i,0));
+};
+assert.deepEqual(dailySequence('2026-12-27'),dailySequence('2026-12-27'));
+assert.notDeepEqual(dailySequence('2026-12-27'),dailySequence('2026-12-28'));
+const series=new Set();
+for(let run=0;run<100;run++){
+  const rng=createSeededRng('run'+run), seq=[];
+  for(let i=0;i<100;i++){
+    const stage=freeDrop(i<50?0:4,seq.at(-1),seq.at(-2),rng);
+    assert(stage>=0 && stage<=(i<50?3:4));
+    assert(stage!==seq.at(-1)||stage!==seq.at(-2));
+    seq.push(stage);
+  }
+  series.add(seq.slice(0,12).join(''));
+}
+assert.equal(series.size,100);
+console.log('100 distinct openings, 10000 free drops and date-seeded replays passed');
 const make=(skin='terracotta')=>new WildRun(skin,()=>{});
 const menu=renderToStaticMarkup(createElement(App));
 for(const label of ['Play Classic Garden','Daily Challenge','Wild Garden','Leaderboard'])assert(menu.includes(label));

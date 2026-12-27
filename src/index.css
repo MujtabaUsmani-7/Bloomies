@@ -463,3 +463,18 @@ html.playgama-mode .play-column > div.mb-2 {
     animation: none;
   }
 }
+
+.garden-goal {
+  position:absolute; inset:25% 3% auto; pointer-events:none;
+  display:flex; justify-content:center; text-align:center;
+  font-size:clamp(10px, 3.4cqw, 13px); font-weight:700;
+}
+.garden-goal > * { border-radius:16px; padding:5px 11px; color:#245944; background:#effdefe8; }
+.garden-goal strong { background:#463353ed; color:white; }
+.title-actions .wild-feature {
+  min-height:48px; border-radius:16px; background:linear-gradient(105deg,#125747,#227a56);
+  color:white; font-size:15px; font-weight:800; line-height:1.2;
+}
+.wild-feature small {display:block;color:#ffefad;font-size:11px; font-weight:600}
+.wild-feature:hover {filter:brightness(1.1)}
+@container (max-height:335px) { .wild-feature small {display:none} }

@@ -61,6 +61,7 @@ export interface LeaderboardEntry extends ScoreRecord {
 }
 
 export interface PlayerProgress {
+  mission?: { day: string; count: number };
   bestScore: number;
   bestCombo: number;
   highestStage: number;

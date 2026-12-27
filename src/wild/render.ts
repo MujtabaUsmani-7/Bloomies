@@ -1,3 +1,4 @@
+import { roundedPath } from '../game/roundedPath';
 import { drawFlower } from '../game/renderer';
 import { wind } from './arenas';
 import { meta, type Meta } from './vinesAndHybrids';
@@ -114,7 +115,8 @@ export function render(c:Context,g:WildRun,reduced:boolean){
     c.fillText(a.level===4?'Endless garden  ·  ×'+g.chain+' score':'Match two Golden Lotuses to expand',210,62);
   }
   const message=g.age<g.toastUntil?g.toast:weather.warning?(weather.dir>0?'Wind coming  →':'←  Wind coming'):
-    g.phase==='pot_shatter'?'Growing into a bigger garden!':!g.drops&&g.canPlay?'Slide to aim • Release to drop':'';
-  if(message){c.fillStyle='#342744e0';c.beginPath();c.roundRect(44,144,332,39,19);c.fill();c.textAlign='center';c.fillStyle='white';c.font='bold 17px sans-serif';c.fillText(message,210,169,313)}
+    g.phase==='pot_shatter'?'Growing into a bigger garden!':!g.drops&&g.canPlay?'Aim and release to drop':
+    g.drops===1&&g.matches===0&&!g.record.best?'Drop its twin in the same spot':'';
+  if(message){c.fillStyle='#342744e0';c.beginPath();roundedPath(c, 44,144,332,39,19);c.fill();c.textAlign='center';c.fillStyle='white';c.font='bold 17px sans-serif';c.fillText(message,210,169,313)}
   g.fever?.draw(c,reduced);
 }
