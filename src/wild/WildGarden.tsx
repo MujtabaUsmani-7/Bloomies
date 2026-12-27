@@ -127,7 +127,8 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   useEffect(()=>{
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
     portalAds.beginRound();
-    const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update);
+    const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update,
+      type=>portalAds.powerBreak(type,progress.adsRemoved));
     if(iteration===bonusRun.current)run.coins=50;
     game.current=run;update(run.snapshot());
     return attach(canvas.current!,run);

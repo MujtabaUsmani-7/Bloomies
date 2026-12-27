@@ -1,3 +1,4 @@
+import { FlowerThumbnail } from './FlowerThumbnail';
 import { PlayCircle } from 'lucide-react';
 import { AdBreakPreviewState } from '../game/ads';
 
@@ -8,6 +9,26 @@ interface AdBreakOverlayProps {
 export function AdBreakOverlay({ preview }: AdBreakOverlayProps) {
   if (!preview.active) return null;
 
+  if (preview.promo) {
+    const { power, close } = preview.promo;
+    const stage = {
+      rain: [10, 'Grow the Golden Lotus', 'Discover all 11 blooms in Classic Garden.'],
+      bee: [6, 'Explore Wild Garden', 'Discover three rare hybrids and four arenas.'],
+      sunshine: [4, 'Try the Daily Garden', 'A fresh puzzle every day. Can you beat your best?'],
+    } as const;
+    const [flower, headline, detail] = stage[power];
+    return <div role="dialog" aria-modal="true" aria-label="Musta Creations promotion"
+      className="fixed inset-0 z-[80] grid place-items-center bg-[#301f3c]/60 p-3 backdrop-blur-sm">
+      <section className="garden-promo">
+        <small>Musta Creations · Promo</small>
+        <FlowerThumbnail stage={flower} size={88} />
+        <h2>{headline}</h2>
+        <p>{detail}</p>
+        <button type="button" autoFocus onClick={close}>Back to game</button>
+        <div aria-hidden="true" className="promo-time" />
+      </section>
+    </div>;
+  }
   const isPortalAd = !!preview.portalAd;
   const title = isPortalAd
     ? 'Advertisement'

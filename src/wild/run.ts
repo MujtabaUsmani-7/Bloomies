@@ -69,7 +69,7 @@ export class WildRun {
   private dirty=false;
   private disposed=false;
   private listener:(e:M.IEventCollision<M.Engine>)=>void;
-  constructor(skin:PotSkinId,private notify:(s:Snapshot)=>void){
+  constructor(skin:PotSkinId,private notify:(s:Snapshot)=>void, private onUse?:(type:PowerUpType)=>void){
     if(!this.record.best){
       this.current=Math.floor(Math.random()*3);
       this.next=this.current;
@@ -336,6 +336,7 @@ export class WildRun {
   private consume(type:PowerUpType){
     if(this.stock[type])this.stock[type]--;else this.coins-=W.refill;
     this.power=null;this.swap=undefined;this.dirty=true;audio.playPowerUp(type);this.flush();
+    this.onUse?.(type);
   }
   activate(type:PowerUpType){
     if(!this.canPlay||(!this.stock[type]&&this.coins<W.refill))return;

@@ -3,6 +3,7 @@ import {
   getPlaygamaBridge,
   type PlaygamaAdState,
 } from './playgama';
+import type { PowerUpType } from './types';
 import { soundEngine } from './sound';
 
 export type PortalPlatform = 'poki' | 'crazygames' | 'playgama' | 'standalone';
@@ -16,6 +17,16 @@ export interface AdBreakPreviewState {
   secondsLeft: number;
   /** True while a real portal ad is being requested or played. */
   portalAd?: boolean;
+  promo?: { power: PowerUpType; close: () => void };
+
+}
+
+declare global {
+  interface Window {
+    bloomiesPowerAd?: (placement: {
+      type: 'pause'; name: string; beforeAd(): void; afterAd(): void; adBreakDone(): void;
+    }) => void;
+  }
 }
 
 interface PokiSDKGlobal {
@@ -107,8 +118,53 @@ class PortalAdService {
     return this.platform;
   }
 
-  /** True when rewarded ads are actually available on the current platform. */
   get busy() { return this.adInFlight; }
+
+  // Only the website bundle supplies this hook. Other portal builds keep their own breaks.
+  public powerBreak(power: PowerUpType, removed: boolean) {
+    const request = window.bloomiesPowerAd;
+    if (!request || removed || this.adInFlight || this.platform !== 'standalone' ||
+        window.location.origin !== 'https://bloomies.mustacreations.workers.dev') return;
+
+    this.adInFlight = true;
+    soundEngine.setAdMuted(true);
+    const base = { kind: 'interstitial' as const, placementLabel: power, secondsLeft: 0 };
+    const show = (state: Partial<AdBreakPreviewState>) =>
+      this.previewListener?.({ ...base, active: true, ...state });
+    let phase: 'waiting' | 'paid' | 'promo' | 'done' = 'waiting';
+    let timer = 0;
+    const finish = () => {
+      if (phase === 'done') return;
+      phase = 'done';
+      clearTimeout(timer);
+      this.adInFlight = false;
+      soundEngine.setAdMuted(false);
+      this.previewListener?.({ ...base, active: false });
+    };
+    const fallback = () => {
+      if (phase !== 'waiting') return;
+      phase = 'promo';
+      clearTimeout(timer);
+      timer = window.setTimeout(finish, 3000);
+      show({ promo: { power, close: finish } });
+    };
+    show({ portalAd: true });
+    timer = window.setTimeout(fallback, 1800);
+    try {
+      request({
+        type: 'pause', name: 'power-' + power,
+        beforeAd: () => {
+          if (phase === 'done' || phase === 'paid') return;
+          clearTimeout(timer);
+          phase = 'paid';
+          show({ portalAd: true });
+          timer = window.setTimeout(finish, 120000);
+        },
+        afterAd: finish,
+        adBreakDone: () => phase === 'paid' ? finish() : fallback(),
+      });
+    } catch { fallback(); }
+  }
 
   public isRewardedAvailable(): boolean {
     if (this.platform === 'playgama') {

@@ -622,3 +622,20 @@ html.playgama-mode .play-dock {max-width:100%}
   .garden-pause button {padding:7px}
   .wild-dialog.wild-break {gap:1.5cqw}
 }
+
+.garden-promo {
+  width:min(100%,340px); max-height:100%; overflow:auto; position:relative;
+  display:flex; flex-direction:column; align-items:center; text-align:center;
+  color:#432e4c; border:3px solid white; border-radius:28px; padding:22px;
+  background:radial-gradient(ellipse at top,#fff0be,transparent 62%),#fffaf2;
+  box-shadow:0 14px 50px #20163344;
+}
+.garden-promo > * {flex:none}
+.garden-promo small {font-size:11px; text-transform:uppercase; letter-spacing:.12em; font-weight:800; color:#296150}
+.garden-promo h2 {font:800 22px/1.18 var(--font-display); margin:6px 0}
+.garden-promo p {font-size:14px;line-height:1.4;max-width:28ch}
+.garden-promo button {background:#17634d;color:white;font-weight:700;border-radius:18px;min-height:44px;padding:8px 26px;margin-top:16px}
+.promo-time {position:absolute;bottom:0;left:0;width:100%;height:5px;background:#ef6797;transform-origin:left;animation:promo-tick 3s linear forwards}
+@keyframes promo-tick {to{transform:scaleX(0)}}
+@media(max-height:360px){.garden-promo{padding:10px}.garden-promo>:nth-child(2){display:none}.garden-promo button{margin-top:6px}}
+@media(prefers-reduced-motion:reduce){.promo-time{animation:none}}

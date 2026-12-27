@@ -511,6 +511,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
       setActivePowerUp(null);
       const applied = canvasRef.current?.applyRain();
       if (applied) {
+        portalAds.powerBreak(type, progress.adsRemoved);
         setProgress((prev) => ({
           ...prev,
           powerUps: { ...prev.powerUps, rain: Math.max(0, prev.powerUps.rain - 1) },
@@ -523,6 +524,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   };
 
   const handleConsumePowerUp = useCallback((type: PowerUpType) => {
+    portalAds.powerBreak(type, progressRef.current.adsRemoved);
     setActivePowerUp(null);
     setProgress((prev) => ({
       ...prev,
