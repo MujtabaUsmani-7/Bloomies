@@ -344,7 +344,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         score: 0,
         combo: 1,
         maxCombo: 1,
-        lastMergeAt: 0,
+        lastMergeAt: -Infinity,
         highestStage: 0,
         mergesThisRun: 0,
         dangerSeconds: 0,
@@ -491,7 +491,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         sim.callouts.push({
           x: PLAYFIELD_WIDTH / 2,
           y: POT_TOP_Y + 48,
-          text: `Cleared ${targets.length} small blooms!`,
+          text: `Cleared ${targets.length} ${targets.length === 1 ? 'bloom' : 'blooms'}!`,
           color: '#256D9E',
           life: 0,
           maxLife: 1100,
@@ -568,6 +568,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         } = propsRef.current;
         const runActive = curState === 'PLAYING' && !curPaused;
 
+        // The opaque menu owns the whole frame. Skip the hidden pot and HUD updates.
+        if (curState === 'TITLE_MENU') return;
+
         // Resize canvas cleanly for Retina DPR
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const targetW = PLAYFIELD_WIDTH * dpr;
@@ -594,7 +597,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             sim.combo = 1;
           }
 
-          // 3-Second Overflow Rule check
+          // A newly dropped bloom gets time to pass the rim.
           let overflowing = false;
           sim.flowers.forEach((f) => {
             if (now - f.bornAt > 1150) {
@@ -727,7 +730,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           const def = FLOWER_STAGES[f.stage];
           const isBeeSelected = curPowerUp === 'bee' && sim.selectedBeeBodyId === f.body.id;
           const isTargetable =
-            (curPowerUp === 'bee' && !isBeeSelected) || (curPowerUp === 'sunshine' && f.stage < 10);
+            (curPowerUp === 'bee' && !isBeeSelected) || (curPowerUp === 'sunshine' && f.stage < 5);
 
           drawFlower(
             ctx,
@@ -783,18 +786,31 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         }
 
         // 5. Floating score / combo callouts
-        for (const c of sim.callouts) {
+        const labels: { x: number; y: number; half: number }[] = [];
+        for (const c of sim.callouts.slice(-5).reverse()) {
           const alpha = 1 - Math.pow(c.life / c.maxLife, 2);
           ctx.save();
           ctx.globalAlpha = Math.max(0, alpha);
           ctx.textAlign = 'center';
           ctx.font = '700 18px "Bricolage Grotesque", sans-serif';
+          const half = Math.min(190, Math.max(ctx.measureText(c.text).width / 2, (c.subtext?.length ?? 0) * 4.5) + 7);
+          const x = Math.min(416 - half, Math.max(half + 4, c.x));
+          let y = Math.max(72, c.y);
+          const taken = () => labels.some(l => Math.abs(l.x - x) < l.half + half && Math.abs(l.y - y) < 40);
+          while (taken() && y > 105) y -= 40;
+          while (taken()) y += 40;
+          labels.push({ x, y, half });
+          ctx.lineJoin = 'round';
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#fffaf1';
+          ctx.strokeText(c.text, x, y);
           ctx.fillStyle = c.color;
-          ctx.fillText(c.text, c.x, c.y);
+          ctx.fillText(c.text, x, y);
           if (c.subtext) {
             ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
             ctx.fillStyle = '#D6286B';
-            ctx.fillText(c.subtext, c.x, c.y - 18);
+            ctx.strokeText(c.subtext, x, y - 18);
+            ctx.fillText(c.subtext, x, y - 18);
           }
           ctx.restore();
         }
@@ -840,7 +856,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       sim.flowers.forEach((f) => {
         const r = FLOWER_STAGES[f.stage].radius;
         const d = Math.hypot(f.body.position.x - x, f.body.position.y - y);
-        if (d <= r + 8 && d < bestDist) {
+        // Keep a usable touch target even when the board scales down.
+        const tolerance = Math.max(r + 8, 18 * PLAYFIELD_WIDTH / (canvasRef.current?.clientWidth || PLAYFIELD_WIDTH));
+        if (d <= tolerance && d < bestDist && (propsRef.current.activePowerUp !== 'sunshine' || f.stage < 5)) {
           bestDist = d;
           hit = f;
         }
@@ -893,6 +911,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
         const target = event.target as HTMLElement | null;
         const tag = target?.tagName;
+        if (tag === 'BUTTON' && ['Enter', ' '].includes(event.key)) return;
         if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
           return;
         }
@@ -924,6 +943,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
+    // Only a gesture that began as a normal drop can release a bloom.
+    const dropPointer = useRef<number | null>(null);
+    useEffect(() => {
+      if (activePowerUp || paused || gameState !== 'PLAYING') dropPointer.current = null;
+    }, [activePowerUp, paused, gameState]);
+
     const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
       const sim = simRef.current;
       if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused) return;
@@ -938,7 +963,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       const pt = getCanvasPoint(e.clientX, e.clientY);
       sim.aimX = pt.x;
 
+      if (!e.isPrimary || e.button !== 0) return;
       const activePU = propsRef.current.activePowerUp;
+      if (!activePU) {
+        dropPointer.current = e.pointerId;
+        e.currentTarget.setPointerCapture(e.pointerId);
+      }
       if (activePU === 'sunshine') {
         const hit = findFlowerAt(pt.x, pt.y);
         // Only early blooms can be nudged along: no buying your way to a Golden Lotus.
@@ -1000,9 +1030,15 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         const posA = { x: first.body.position.x, y: first.body.position.y };
         const posB = { x: hit.body.position.x, y: hit.body.position.y };
 
-        Matter.Body.setPosition(first.body, posB);
+        // Different radii can put the larger bloom through the wall or floor.
+        const fit = (stage: number, pos: { x: number; y: number }) => {
+          const inset = POT_WALL_THICKNESS + FLOWER_STAGES[stage].radius + 2;
+          return { x: Math.max(inset, Math.min(PLAYFIELD_WIDTH - inset, pos.x)),
+            y: Math.min(PLAYFIELD_HEIGHT - inset - 4, pos.y) };
+        };
+        Matter.Body.setPosition(first.body, fit(first.stage, posB));
         Matter.Body.setVelocity(first.body, { x: 0, y: 0 });
-        Matter.Body.setPosition(hit.body, posA);
+        Matter.Body.setPosition(hit.body, fit(hit.stage, posA));
         Matter.Body.setVelocity(hit.body, { x: 0, y: 0 });
 
         first.squishX = 1.24;
@@ -1022,6 +1058,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
     };
 
     const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+      if (dropPointer.current !== e.pointerId || e.button !== 0) return;
+      dropPointer.current = null;
       const sim = simRef.current;
       if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused) return;
       if (propsRef.current.activePowerUp) return;
@@ -1039,11 +1077,11 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
     return (
       <div className="relative select-none touch-none">
         {activePowerUp && (
-          <div className="mb-2 flex items-center justify-between gap-3 rounded-xl border border-[#4A3550]/15 bg-white/85 px-3.5 py-2 text-xs font-semibold text-[#4A3550] shadow-sm">
+          <div className="absolute z-10 inset-x-1 top-1 flex items-center justify-between gap-1 rounded-xl border border-[#4A3550]/15 bg-white/95 px-2 py-1 text-xs font-semibold text-[#4A3550] shadow-sm">
             <span>
               {activePowerUp === 'bee'
-                ? 'Bee active: Tap two flowers to swap them.'
-                : 'Sunshine active: Tap any flower to bloom it +1 stage.'}
+                ? 'Bee · Tap two blooms to swap.'
+                : 'Sunshine · Tap a Seed, Sprout, Bud, Daisy or Marigold.'}
             </span>
             <button
               type="button"
@@ -1056,9 +1094,13 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         )}
         <canvas
           ref={canvasRef}
+          hidden={gameState === 'TITLE_MENU'}
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          onLostPointerCapture={e => {
+            if (dropPointer.current === e.pointerId) dropPointer.current = null;
+          }}
           style={{ width: '100%', height: 'auto' }}
           className="block w-full max-w-[420px] aspect-[420/600] rounded-3xl touch-none cursor-crosshair"
           aria-label="Bloomies garden pot playfield"

@@ -1,3 +1,4 @@
+import { GardenScene } from './components/GardenScene';
 import { notifyBlogRound } from './game/blogRound';
 import { WildGarden } from './wild/WildGarden';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -6,7 +7,6 @@ import {
   Calendar,
   CloudRain,
   Coins,
-  Flower2,
   Palette,
   Pause,
   Play,
@@ -19,6 +19,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { AdBreakOverlay } from './components/AdBreakOverlay';
+import { BeeIcon } from './components/BeeIcon';
 import { BloomiesCanvas, BloomiesCanvasHandle } from './components/BloomiesCanvas';
 import { CollectionBookModal } from './components/CollectionBookModal';
 import { EvolutionWheel } from './components/EvolutionWheel';
@@ -250,7 +251,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   // Playgama reserves Escape for the browser, so that build only binds P.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
       if (gardenOverlayOpen || platformPaused) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
@@ -343,7 +344,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
         }
 
         const nextMergeCounts = { ...prev.stageMergeCounts };
-        if (isNewMerge) {
+        if (matched) {
           nextMergeCounts[stage] = (nextMergeCounts[stage] || 0) + 1;
         }
 
@@ -351,7 +352,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           ...prev,
           unlockedStages,
           highestStage: Math.max(prev.highestStage, stage),
-          totalMerges: prev.totalMerges + (isNewMerge ? 1 : 0),
+          totalMerges: prev.totalMerges + (matched ? 1 : 0),
           mission: { day, count },
           coins: prev.coins + coinsEarned + firstUnlockBonus + prize,
           stageMergeCounts: nextMergeCounts,
@@ -500,6 +501,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
     }
 
     if (type === 'rain') {
+      setActivePowerUp(null);
       const applied = canvasRef.current?.applyRain();
       if (applied) {
         setProgress((prev) => ({
@@ -600,7 +602,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           ? 'Couldn’t reach the global board.'
           : 'Saved to this device’s leaderboard.';
   const lesson = guided && hud.dropCount < 2;
-  const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop your first flower' : '2/2 · Drop its twin in the same spot')
+  const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop' : '2/2 · Drop its twin in the same spot')
     : hud.dropCount === 0 ? 'Aim and release to drop · Match twins' : '';
   const goalText = nextMission
     ? count + '/' + nextMission.goal + (nextMission.goal === 1 ? ' merge' : ' merges') + ' · +' + nextMission.bonus + ' coins'
@@ -613,6 +615,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
         background: `linear-gradient(180deg, ${activeSkin.backdropTop} 0%, ${activeSkin.backdropBottom} 100%)`,
       }}
     >
+      <GardenScene skin={activeSkin.id} />
       {/* Top Navigation Bar — 3-Zone Contract */}
       <header className="border-b border-[#4A3550]/10 bg-white/55 backdrop-blur-sm">
         <div className="game-header-inner mx-auto flex max-w-[1160px] items-center justify-between gap-1 sm:gap-8 px-4 py-3 sm:px-6">
@@ -622,16 +625,15 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             onClick={() => setGameState('TITLE_MENU')}
             className="inline-flex min-h-[40px] items-center font-display text-2xl font-extrabold tracking-tight text-[#4A3550] whitespace-nowrap shrink-0"
           >
-            Bloomies
+            <FlowerThumbnail stage={3} size={32} className="brand-bloom" />Bloomies
           </button>
 
           {/* Zone 2: Clean single-line navigation links */}
-          <nav className="hidden lg:flex items-center gap-3 xl:gap-5 text-sm font-semibold text-[#4A3550]/80">
+          <nav data-menu={gameState === "TITLE_MENU"} className="hidden lg:flex items-center gap-3 xl:gap-5 text-sm font-semibold text-[#4A3550]/80">
             <button
               type="button"
               onClick={() => {
-                if (gameState === 'TITLE_MENU') startNewRun('classic');
-                else if (mode !== 'classic') startNewRun('classic');
+                if (gameState !== 'PLAYING' || mode !== 'classic') startNewRun('classic');
               }}
               className={`transition-colors hover:text-[#4A3550] whitespace-nowrap shrink-0 ${
                 mode === 'classic' && gameState === 'PLAYING' ? 'text-[#4A3550] underline decoration-[#FF7EB6] decoration-2 underline-offset-4' : ''
@@ -641,7 +643,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             </button>
             <button
               type="button"
-              onClick={() => startNewRun('daily')}
+              onClick={() => { if (gameState !== 'PLAYING' || mode !== 'daily') startNewRun('daily'); }}
               className={`transition-colors hover:text-[#4A3550] whitespace-nowrap shrink-0 ${
                 mode === 'daily' && gameState === 'PLAYING' ? 'text-[#4A3550] underline decoration-[#FF7EB6] decoration-2 underline-offset-4' : ''
               }`}
@@ -674,7 +676,13 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
           {/* Zone 3: Primary Action + Playgama platform utility controls */}
           <div className="flex shrink-0 items-center gap-2">
-            {hasGardenMusic() && (
+            {!playgamaActive && gameState === 'PLAYING' && (
+              <button type="button" aria-label="Pause game" onClick={() => setGameState('PAUSED')}
+                className="flex h-10 w-10 items-center justify-center rounded-xl bg-white lg:hidden">
+                <Pause size={17} />
+              </button>
+            )}
+            {!playgamaActive && hasGardenMusic() && (
               <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80 lg:hidden"
                 aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
                 onClick={() => setProgress(prev => ({ ...prev, soundEnabled: !prev.soundEnabled }))}>
@@ -711,17 +719,18 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             )}
             <button
               type="button"
+              hidden={gameState === 'TITLE_MENU'}
               onClick={() => startNewRun(mode, gameState === 'GAME_OVER')}
               className="inline-flex min-h-[40px] items-center justify-center rounded-xl bg-[#FF7EB6] px-4 py-2 text-xs font-bold text-[#4A3550] shadow-xs transition-colors hover:bg-[#ff6aa9] whitespace-nowrap shrink-0 md:min-h-0"
             >
-              {gameState === 'TITLE_MENU' ? 'Start Growing' : 'New Garden'}
+              New Garden
             </button>
           </div>
         </div>
       </header>
 
       {/* Main Game Workspace */}
-      <main className="game-main mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:py-6">
+      <main data-menu={gameState === "TITLE_MENU"} className="game-main mx-auto flex w-full max-w-[1160px] flex-1 flex-col gap-6 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-center lg:py-6">
         {/* Left / Center Focal Anchor: Playfield Column */}
         <section className="play-column flex w-full flex-col items-center">
           {/* Compact Top Play HUD */}
@@ -761,11 +770,13 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             </div>
           </div>
 
-          {/* Discovery Toast */}
-          {discoveryBanner !== null && (
-            <div className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl bg-[#FFD93D] px-3 py-1.5 text-xs font-bold text-[#4A3550] shadow-xs">
-              <Sparkles className="h-3.5 w-3.5" />
-              <span>New Bloom Unlocked: {FLOWER_STAGES[discoveryBanner]?.name} (+15 Coins)</span>
+          {gameState !== 'TITLE_MENU' && (
+            <div className="garden-status" role="status">
+              {gameState === 'PLAYING' && !gameFrozen && !activePowerUp && !hud.isDanger && (
+                reward ? <strong>Goal reached! +{reward} coins</strong> :
+                discoveryBanner !== null ? <strong>{FLOWER_STAGES[discoveryBanner].name} unlocked · +15 coins</strong> :
+                tip ? <strong>{tip}</strong> : <span>Today · {goalText}</span>
+              )}
             </div>
           )}
 
@@ -785,25 +796,20 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
               onGameOver={handleGameOver}
             />
 
-            {gameState === 'PLAYING' && !gameFrozen && !activePowerUp && !hud.isDanger && (
-              <div className="garden-goal" role="status">
-                {reward ? <strong>Goal reached! +{reward} coins</strong> :
-                  tip ? <strong>{tip}</strong> : <span>Today · {goalText}</span>}
-              </div>
-            )}
-
             {/* Title Menu Overlay — scrolls inside the playfield on very short screens */}
             {gameState === 'TITLE_MENU' && (
               <div className="title-overlay absolute inset-0 flex flex-col overflow-y-auto rounded-3xl bg-[#FFF8F2]/92 p-4 text-center backdrop-blur-xs sm:p-6">
                 <div className="m-auto flex w-full flex-col items-center">
-                  <div className="animate-gentle-float mb-3">
-                    <FlowerThumbnail stage={10} size={96} className="title-logo" />
+                  <div className="animate-gentle-float bouquet" aria-hidden="true">
+                    {[1, 3, 10, 6, 2].map(stage =>
+                      <FlowerThumbnail stage={stage} key={stage} size={stage === 10 ? 124 : 84} />
+                    )}
                   </div>
                   <h1 className="title-heading font-display text-3xl font-extrabold text-[#4A3550]">
                     Grow the Golden Lotus
                   </h1>
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
-                    Match twins to grow all 11 blooms. Keep them below the rim.
+                    Match twins to grow all 11 blooms. Stay below the dotted line.
                   </p>
                   <p className={`title-kbd-hint mt-1.5 text-[11px] font-semibold text-[#4A3550]/60 ${playgamaTouch ? 'hidden' : 'hidden sm:block'}`}>
                     Today · {goalText}
@@ -1015,7 +1021,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             {(['rain', 'bee', 'sunshine'] as PowerUpType[]).map((key) => {
               const count = progress.powerUps[key];
               const isActive = activePowerUp === key;
-              const Icon = key === 'rain' ? CloudRain : key === 'bee' ? Flower2 : Sun;
+              const Icon = key === 'rain' ? CloudRain : key === 'bee' ? BeeIcon : Sun;
               return (
                 <button
                   key={key}
@@ -1107,7 +1113,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                     : `Active pot: ${activeSkin.name}`}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="hidden lg:flex items-center gap-1.5">
                 {gameState === 'PLAYING' && (
                   <button
                     type="button"
@@ -1181,7 +1187,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                 className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#8EC9FF]/35 px-3 py-2.5 text-xs font-bold text-[#4A3550] transition-colors hover:bg-[#8EC9FF]/55 whitespace-nowrap"
               >
                 <Share2 className="h-3.5 w-3.5" />
-                Share Best Bloom
+                Share Bloom
               </button>
               <button
                 type="button"

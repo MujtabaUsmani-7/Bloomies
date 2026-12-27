@@ -1,3 +1,4 @@
+import { paintInlay } from '../game/pottery';
 import { roundedPath } from '../game/roundedPath';
 import { drawFlower } from '../game/renderer';
 import { wind } from './arenas';
@@ -7,7 +8,7 @@ import type { WildRun } from './run';
 import { W, clamp } from './wildConfig';
 
 type Context=CanvasRenderingContext2D;
-function oval(c:Context,x:number,y:number,r:number,color:string,h=r,angle=0){
+function oval(c:Context,x:number,y:number,r:number,color:string|CanvasGradient,h=r,angle=0){
   c.beginPath();c.ellipse(x,y,r,h,angle,0,Math.PI*2);c.fillStyle=color;c.fill();
 }
 function flower(c:Context,x:number,y:number,r:number,stage:number,angle:number,time:number,
@@ -26,10 +27,18 @@ function flower(c:Context,x:number,y:number,r:number,stage:number,angle:number,t
       oval(c,0,-18,bomb?3:9,bomb?'#68204c':fan?'#138b99':'#33906b',13,fan?.45:0);
       if(fan)oval(c,0,-18,5,'#88f7df',10,.45);
     }
-    oval(c,0,0,fan?12:22,bomb?'#a32d68':fan?'#ffcc5c':'#ff6b61');
+    const face=c.createRadialGradient(-5,-9,1,0,0,22);
+    face.addColorStop(0,bomb?'#ef6896':'#ffaaa1');
+    face.addColorStop(1,bomb?'#93255c':'#f14d57');
+    oval(c,0,0,fan?12:22,fan?'#ffcc5c':face);
+    if(fan){
+      c.rotate(-time/130);
+      for(const x of [-4,4])oval(c,x,-2,1.6,'#41203e');
+      c.strokeStyle='#41203e';c.lineWidth=1.6;c.beginPath();c.arc(0,1,3,.35,Math.PI-.35);c.stroke();
+    }
     if(!fan){
       oval(c,0,7,16,'#582242',bomb?3:6+4*Math.sin(time/190));
-      for(const d of [-1,1]){oval(c,d*8,-7,5,'white');oval(c,d*8,-6,3,'#361c39')}
+      for(const d of [-1,1]){oval(c,d*8,-7,5,'white');oval(c,d*8,-6,3,'#361c39');oval(c,d*8-1,-7,1,'white');oval(c,d*16,0,3,'#ffacac',2)}
     }
   }else if(traits.curse){
     for(let i=0;i<8;i++){c.rotate(Math.PI/4);oval(c,0,-r*.53,r*.49,'#41203e')}
@@ -70,7 +79,9 @@ export function render(c:Context,g:WildRun,reduced:boolean){
   if(a.level===4)for(let x=42;x<a.width-36;x+=7)oval(c,x,a.floor-6,4,'#94c159',11+x%8,Math.sin(x)*.4);
   path();c.strokeStyle='#59344b44';c.lineWidth=26;c.stroke();
   c.strokeStyle=a.color;c.lineWidth=22;c.stroke();
-  c.strokeStyle=glass?'#eaffff':'#ffffff55';c.lineWidth=5;c.stroke();
+  c.strokeStyle=glass?'#eaffff77':'#ffffff33';c.lineWidth=13;c.stroke();
+  if(!g.mods.pinball)paintInlay(c,a.level===1?a.skin:a.level===2?'terracotta':a.level===3?'glass':'rooftop',a.outline);
+  path();
   if(g.mods.pinball){c.strokeStyle='#ffef66';c.shadowColor='#ff9b00';c.shadowBlur=12;c.setLineDash([38,14]);c.stroke();c.setLineDash([]);c.shadowBlur=0}
   for(const x of [a.outline[0].x,a.outline.at(-1)!.x]){
     oval(c,x,a.rim,16,a.color,10);oval(c,x-3,a.rim-4,9,'#ffffff88',3);
@@ -84,16 +95,23 @@ export function render(c:Context,g:WildRun,reduced:boolean){
     c.beginPath();c.moveTo(p.x,p.y);c.quadraticCurveTo((p.x+q.x)/2+12*Math.cos(t/280),(p.y+q.y)/2+13*Math.sin(t/330),q.x,q.y);
     c.strokeStyle='#23835b';c.lineWidth=7;c.stroke();c.strokeStyle='#caff75';c.lineWidth=3;c.stroke();
   }
+  // Draw the aiming dots behind blooms, never across their faces.
+  if(g.canPlay&&!g.power){
+    const r=g.radius(g.current),x=a.aim(g.aim,r);
+    for(let y=W.spawnY+r+8;y<a.floor;y+=17)oval(c,x,y,2,'#4d456a55');
+  }
   for(const b of g.bodies.values()){
     if(g.core.includes(b))continue;
     const {x,y}=b.position,m=meta(b),r=b.circleRadius!;
     if(g.swap===b||g.mods.sap){oval(c,x,y,r+3,g.swap===b?'#56b3ff':'#ffaf30aa')}
+    if(m.kind==='bloom' && g.swap!==b && (g.power==='bee'||(g.power==='sunshine'&&m.stage<=4))){
+      oval(c,x,y,r+3,g.power==='bee'?'#78c4ef':'#ffc531');
+    }
     flower(c,x,y,r,m.stage,b.angle,t,{meteor:m.meteor,curse:m.kind==='curse'},m.kind==='hybrid'?m:undefined);
   }
   if(g.canPlay&&!g.power){
     const r=g.radius(g.current),x=a.aim(g.aim,r);
     c.globalAlpha=clamp((g.time-g.lastDrop)/W.dropMs,.18,1);
-    for(let y=W.spawnY+r+8;y<a.floor;y+=17)oval(c,x,y,2,'#4d456a55');
     flower(c,x,W.spawnY,r,g.current,0,t,dropTraits(g.drops+1,g.mods));c.globalAlpha=1;
   }
   if(weather.warning||weather.x)for(let i=0;i<16;i++)

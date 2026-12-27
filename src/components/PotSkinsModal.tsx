@@ -1,3 +1,4 @@
+import { PotPreview } from './GardenScene';
 import { Check, Coins, Sparkles, X } from 'lucide-react';
 import { POT_SKINS, POWER_UP_META } from '../game/flowers';
 import { PlayerProgress, PotSkinId, PowerUpType } from '../game/types';
@@ -77,12 +78,7 @@ export function PotSkinsModal({
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <div
-                        className="h-12 w-12 shrink-0 rounded-xl border border-[#4A3550]/15 shadow-inner"
-                        style={{
-                          background: `linear-gradient(135deg, ${skin.potRimColor}, ${skin.potColor})`,
-                        }}
-                      />
+                      <PotPreview skin={skin} />
                       <div className="min-w-0">
                         <h4 className="font-display text-base font-bold text-[#4A3550]">
                           {skin.name}{!isUnlocked && ' (Locked)'}

@@ -23,21 +23,13 @@ export function FlowerThumbnail({ stage, size = 48, className = '', locked = fal
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, size, size);
 
-    if (locked) {
-      ctx.save();
-      ctx.globalAlpha = 0.22;
-      ctx.filter = 'grayscale(100%)';
-      drawFlower(ctx, stage, size / 2, size / 2, size * 0.38, 0, 1, 1, 0, false);
-      ctx.restore();
-    } else {
-      drawFlower(ctx, stage, size / 2, size / 2, size * 0.39, 0, 1, 1, 1200, false);
-    }
+    drawFlower(ctx, stage, size / 2, size / 2, size * 0.4, 0, 1, 1, 1200, false);
   }, [stage, size, locked]);
 
   return (
     <canvas
       ref={canvasRef}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, opacity: locked ? .55 : 1, filter: locked ? 'saturate(.45)' : undefined }}
       className={`block shrink-0 ${className}`}
       aria-hidden="true"
     />

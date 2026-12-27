@@ -121,6 +121,42 @@ def test(browser,w,h,touch):
             click('^Resume')
             assert not errors,errors
             print(w,h,mode,'drop, pause and resume passed',flush=True)
+        # Selecting a power-up must never release the queued bloom on pointerup.
+        page.add_init_script('''window.drops=0;const play=HTMLMediaElement.prototype.play;HTMLMediaElement.prototype.play=function(...args){if(this.src.includes("sfx-drop"))window.drops++;return play.apply(this,args)}''')
+        start()
+        click('Play Classic')
+        page.wait_for_timeout(320)
+        field=page.locator('canvas[aria-label]:visible')
+        b=field.bounding_box()
+        def tap(x,y):
+            (page.touchscreen.tap if touch else page.mouse.click)(b['x']+x*b['width'],b['y']+y*b['height'])
+        tap(.25,.46)
+        page.wait_for_timeout(1200)
+        tap(.75,.46)
+        page.wait_for_timeout(1300)
+        click('^Bee')
+        assert abs(field.bounding_box()['y']-b['y'])<1
+        # Target the rendered blooms where they settled, even after rolling.
+        def center(side):
+            return field.evaluate('''(el,side)=>{
+                const w=el.width,h=el.height,data=el.getContext('2d').getImageData(0,0,w,h).data
+                let X=0,Y=0,N=0
+                for(let y=Math.ceil(h*.68);y<h*.956;y++)for(let x=Math.ceil(w*(side ? .51 : .08));x<w*(side ? .92 : .49);x++){
+                    let i=(y*w+x)*4
+                    if(data[i+3]>210&&Math.min(...data.slice(i,i+3))<195){X+=x;Y+=y;N++}
+                }
+                if(!N)throw Error('no flower')
+                return [X/N/w,Y/N/h]
+            }''',side)
+        tap(*center(0))
+        tap(*center(1))
+        page.wait_for_timeout(200)
+        click('^Sunshine')
+        tap(*center(0))
+        page.wait_for_timeout(200)
+        assert page.evaluate('drops')==2
+        assert '1 left' in button('^Bee').inner_text() and '1 left' in button('^Sunshine').inner_text()
+        print(w,h,'Bee and Sunshine consumed once without extra drops',flush=True)
         for mode in modes:
             start('?overflow')
             click(mode)

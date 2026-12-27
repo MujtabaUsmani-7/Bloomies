@@ -23,7 +23,7 @@ export function EvolutionWheel({ unlockedStages, currentHighestStage }: Evolutio
 
       <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-4 lg:grid-cols-3">
         {FLOWER_STAGES.map((flower) => {
-          const isUnlocked = unlockedSet.has(flower.stage) || flower.stage <= currentHighestStage;
+          const isUnlocked = unlockedSet.has(flower.stage);
           const isCurrentTop = flower.stage === currentHighestStage && currentHighestStage > 0;
           return (
             <div

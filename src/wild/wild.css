@@ -123,3 +123,15 @@
   .game-main > aside > div > div {flex-wrap:wrap}
   .wild-layout footer button {font-size:11px; gap:2px}
 }
+
+.hybrid-guide { display:none }
+@media(min-width:980px) and (min-height:630px){
+  .wild-page { grid-template-columns:440px 320px; justify-content:center; gap:5vw }
+  .hybrid-guide { display:block; color:#244f45; background:#fffaf0ed; padding:24px; border-radius:26px; box-shadow:0 12px 36px #36574014 }
+  .hybrid-guide h2 { font:800 25px var(--font-display) }
+  .hybrid-guide p { margin:6px 0 0; font-size:14px; line-height:1.5; font-weight:500 }
+  .recipe { display:grid;grid-template-columns:114px 1fr;gap:3px 12px;border-top:1px solid #24554126;padding-top:15px;margin-top:15px }
+  .recipe div:first-child {display:flex;align-items:center;gap:2px}
+  .recipe small {display:block;font-size:12px;font-weight:600}
+  .recipe p {grid-column:1/-1}
+}

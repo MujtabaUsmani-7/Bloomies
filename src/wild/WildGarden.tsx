@@ -1,6 +1,8 @@
+import { GardenScene } from '../components/GardenScene';
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
-import { Coins, Flower2, Volume2, VolumeX, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
+import { Coins, Flower2, Volume2, VolumeX, Pause, ChevronLeft, CloudRain, Sun } from 'lucide-react';
+import { BeeIcon } from '../components/BeeIcon';
 import { AdBreakOverlay } from '../components/AdBreakOverlay';
 import { portalAds, type AdBreakPreviewState } from '../game/ads';
 import { getPlaygamaState, isPlaygamaMode, usePlaygamaState } from '../game/playgama';
@@ -8,6 +10,8 @@ import { hasGardenMusic, soundEngine } from '../game/sound';
 import { loadProgress, saveProgress } from '../game/storage';
 import { FlowerThumbnail } from '../components/FlowerThumbnail';
 import { WildRun, owned, type Snapshot } from './run';
+import { recipes } from './vinesAndHybrids';
+import { FLOWER_STAGES } from '../game/flowers';
 import { render } from './render';
 import { W, type Point } from './wildConfig';
 import { DraftModal } from './DraftModal';
@@ -22,6 +26,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   const events=new AbortController(),options={signal:events.signal};
   let gesture:{id:number;point:Point;phase:string}|undefined;
   function pointer(e:PointerEvent){
+    if(e.isPrimary===false || (e.type==='pointerdown' && e.button>0))return;
     if(getPlaygamaState().paused||run.paused||(!run.canPlay&&!run.fever))return;
     const rect=canvas.getBoundingClientRect();
     const p={x:(e.clientX-rect.left)*420/rect.width,y:(e.clientY-rect.top)*600/rect.height};
@@ -147,13 +152,14 @@ export function WildGarden({onExit}:{onExit:()=>void}){
     void portalAds.showInterstitialAd();
   },[over,playgamaActive,iteration]);
   return <main className="safe-area-page wild-page">
+    <GardenScene skin={owned(progress.selectedSkin,progress.unlockedSkins)} />
     {ad&&<AdBreakOverlay preview={ad}/>}
     <section className="wild-layout" inert={blocked}>
       <header>
         <div className="wild-row wild-nav">
           <button aria-label="Back to gardens" onClick={onExit}><ChevronLeft size={19}/>Gardens</button>
           <h1>Wild Garden</h1>
-          {hasGardenMusic()&&<button style={{minWidth:34}} aria-label={sound?'Mute sound':'Enable sound'} onClick={toggleSound}>
+          {(playgamaActive||hasGardenMusic())&&<button style={{minWidth:34}} aria-label={sound?'Mute sound':'Enable sound'} onClick={toggleSound}>
             {sound?<Volume2 size={17}/>:<VolumeX size={17}/>}
           </button>}
           <button disabled={!active} aria-label="Pause" onClick={()=>game.current?.pause()}><Pause size={17}/></button>
@@ -188,7 +194,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
       </section>
       <footer>
         {s&&(['rain','bee','sunshine'] as const).map((key,i)=>{
-          const Icon=[CloudRain,ArrowLeftRight,Sun][i];
+          const Icon=[CloudRain,BeeIcon,Sun][i];
           return <button key={key} aria-pressed={s.power===key}
             disabled={!active||s.phase!=='playing'||(!s.stock[key]&&s.coins<W.refill)}
             onClick={()=>game.current?.activate(key)}>
@@ -197,5 +203,15 @@ export function WildGarden({onExit}:{onExit:()=>void}){
         })}
       </footer>
     </section>
+    <aside className="hybrid-guide">
+      <h2>Wild hybrids</h2>
+      <p>Drop one bloom onto its partner at speed. Allow six seconds between hybrids.</p>
+      {recipes.map(([a,b,name]) => <div className="recipe" key={name}>
+        <div aria-hidden="true"><FlowerThumbnail stage={a} size={48}/>+<FlowerThumbnail stage={b} size={48}/></div>
+        <div><strong>{name}</strong><small>{FLOWER_STAGES[a].name} + {FLOWER_STAGES[b].name}</small></div>
+        <p>{name === 'Snapdragon' ? 'Eats nearby Seeds and Sprouts.' : name === 'Thorn Bomb' ?
+          'Clears up to four nearby blooms on impact once armed.' : 'Pulls small blooms toward their twins.'}</p>
+      </div>)}
+    </aside>
   </main>;
 }
