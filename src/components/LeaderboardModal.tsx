@@ -11,6 +11,7 @@ import {
   MAX_PLAYER_NAME_LENGTH,
   sanitizePlayerName,
 } from '../game/leaderboard';
+import { isPlaygamaMode } from '../game/playgama';
 import { LeaderboardMode, PlayerProgress } from '../game/types';
 import { FlowerThumbnail } from './FlowerThumbnail';
 import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
@@ -225,7 +226,8 @@ export function LeaderboardModal({
                       if (e.key === 'Enter') {
                         e.preventDefault();
                         void handleSaveName();
-                      } else if (e.key === 'Escape') {
+                      } else if (e.key === 'Escape' && !isPlaygamaMode()) {
+                        // Playgama reserves Esc for the browser (exit fullscreen).
                         e.preventDefault();
                         setEditingName(false);
                         setNameDraft(progress.playerName);
@@ -321,14 +323,15 @@ export function LeaderboardModal({
             </div>
           )}
 
-          {loading && (
-            <div className="text-center text-[11px] font-semibold text-[#4A3550]/55" role="status">
-              Loading live scores…
+          {loading && entries.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-[#4A3550]/15 bg-white/60 px-4 py-8 text-center" role="status">
+              <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFD93D]/40">
+                <FlowerThumbnail stage={10} size={36} />
+              </div>
+              <div className="font-display text-base font-bold text-[#4A3550]">Loading live scores…</div>
+              <p className="mt-1 text-xs text-[#4A3550]/70">Fetching the garden leaderboard.</p>
             </div>
-          )}
-
-          {/* Entries */}
-          {entries.length === 0 ? (
+          ) : entries.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-[#4A3550]/15 bg-white/60 px-4 py-8 text-center">
               <div className="mx-auto mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFD93D]/40">
                 <FlowerThumbnail stage={10} size={36} />

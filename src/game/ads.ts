@@ -1,6 +1,11 @@
+import {
+  eventName,
+  getPlaygamaBridge,
+  type PlaygamaAdState,
+} from './playgama';
 import { soundEngine } from './sound';
 
-export type PortalPlatform = 'poki' | 'crazygames' | 'standalone';
+export type PortalPlatform = 'poki' | 'crazygames' | 'playgama' | 'standalone';
 
 export type RewardPlacement = 'second_chance' | 'double_coins' | 'bonus_coins';
 
@@ -63,9 +68,14 @@ class PortalAdService {
   private isPlayingSignalActive = false;
   private previewListener: PreviewListener | null = null;
   private adInFlight = false;
+  private playgamaListenersAttached = false;
+  private playgamaInterstitialWaiters: Array<(state: PlaygamaAdState) => void> = [];
+  private playgamaRewardedWaiters: Array<(state: PlaygamaAdState) => void> = [];
 
   public detectPortal(): PortalPlatform {
     if (typeof window === 'undefined') return 'standalone';
+    // The Playgama build is the only build that loads playgama-bridge.js.
+    if (window.bridge && typeof window.bridge.initialize === 'function') return 'playgama';
     if (window.PokiSDK) return 'poki';
     if (window.CrazyGames?.SDK) return 'crazygames';
     return 'standalone';
@@ -73,6 +83,24 @@ class PortalAdService {
 
   public getPlatform(): PortalPlatform {
     return this.platform;
+  }
+
+  /** True when rewarded ads are actually available on the current platform. */
+  public isRewardedAvailable(): boolean {
+    if (this.platform === 'playgama') {
+      const bridge = getPlaygamaBridge();
+      return bridge?.advertisement?.isRewardedSupported === true;
+    }
+    return this.platform !== 'standalone';
+  }
+
+  /** True when interstitial ads are actually available on the current platform. */
+  public isInterstitialAvailable(): boolean {
+    if (this.platform === 'playgama') {
+      const bridge = getPlaygamaBridge();
+      return bridge?.advertisement?.isInterstitialSupported === true;
+    }
+    return this.platform !== 'standalone';
   }
 
   public setPreviewListener(listener: PreviewListener | null) {
@@ -84,7 +112,10 @@ class PortalAdService {
     this.platform = this.detectPortal();
 
     try {
-      if (this.platform === 'poki' && window.PokiSDK) {
+      if (this.platform === 'playgama') {
+        // Bridge.initialize() already ran in the boot sequence before the game loaded.
+        this.attachPlaygamaAdListeners();
+      } else if (this.platform === 'poki' && window.PokiSDK) {
         await window.PokiSDK.init();
         window.PokiSDK.gameLoadingFinished();
       } else if (this.platform === 'crazygames' && window.CrazyGames?.SDK) {
@@ -98,8 +129,9 @@ class PortalAdService {
         }
       }
     } catch {
-      // Never block game launch if an ad-blocker or portal script rejects init
-      this.platform = 'standalone';
+      // Never block game launch if an ad-blocker or portal script rejects init.
+      // On Playgama, stay in playgama mode so no non-Bridge ads/requests run.
+      if (this.platform !== 'playgama') this.platform = 'standalone';
     }
 
     this.initialized = true;
@@ -108,10 +140,81 @@ class PortalAdService {
     return this.platform;
   }
 
+  private attachPlaygamaAdListeners(): void {
+    if (this.playgamaListenersAttached) return;
+    const bridge = getPlaygamaBridge();
+    const ads = bridge?.advertisement;
+    if (!bridge || !ads || typeof ads.on !== 'function') return;
+    this.playgamaListenersAttached = true;
+
+    ads.on(eventName(bridge, 'INTERSTITIAL_STATE_CHANGED', 'interstitial_state_changed'), (raw: unknown) => {
+      const state = String(raw) as PlaygamaAdState;
+      this.playgamaInterstitialWaiters.slice().forEach((fn) => fn(state));
+    });
+    ads.on(eventName(bridge, 'REWARDED_STATE_CHANGED', 'rewarded_state_changed'), (raw: unknown) => {
+      const state = String(raw) as PlaygamaAdState;
+      this.playgamaRewardedWaiters.slice().forEach((fn) => fn(state));
+    });
+  }
+
+  // Separate deadlines for a missing response and an ad that opened but never
+  // closes. Only a rewarded event can grant anything, including on timeout.
+  private requestPlaygamaAd(kind: 'interstitial' | 'rewarded', placement: string): Promise<boolean> {
+    const ads = getPlaygamaBridge()?.advertisement;
+    if (!ads || [ads.interstitialState, ads.rewardedState].some(s => s === 'opened' || s === 'loading')) {
+      return Promise.resolve(false);
+    }
+    const waiters = kind === 'rewarded' ? this.playgamaRewardedWaiters : this.playgamaInterstitialWaiters;
+    return new Promise(resolve => {
+      let earned = false;
+      let opened = false;
+      let timer = 0;
+      const finish = () => {
+        const i = waiters.indexOf(onState);
+        if (i < 0) return;
+        waiters.splice(i, 1);
+        window.clearTimeout(timer);
+        resolve(earned);
+      };
+      const arm = (ms: number) => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(finish, ms);
+      };
+      const onState = (state: PlaygamaAdState) => {
+        if (state === 'closed' || state === 'failed') finish();
+        else if (state === 'opened' && !opened && !earned) {
+          opened = true;
+          arm(120_000);
+        } else if (state === 'rewarded' && kind === 'rewarded' && !earned) {
+          earned = true;
+          arm(5000);
+        }
+      };
+      waiters.push(onState);
+      arm(12_000);
+      try {
+        const request = kind === 'rewarded' ? ads.showRewarded(placement) : ads.showInterstitial(placement);
+        void Promise.resolve(request).catch(finish);
+        // Bridge can suppress a duplicate failure event during its cooldown.
+        const state = kind === 'rewarded' ? ads.rewardedState : ads.interstitialState;
+        if (state === 'failed' && !opened) finish();
+      } catch {
+        finish();
+      }
+    });
+  }
+
+  private signalPlaygama(message: 'gameplay_started' | 'gameplay_stopped') {
+    const platform = getPlaygamaBridge()?.platform;
+    if (platform) void Promise.resolve(platform.sendMessage(message)).catch(() => {});
+  }
+
   private sendGameplayStart() {
     try {
       if (this.platform === 'poki') {
         window.PokiSDK?.gameplayStart();
+      } else if (this.platform === 'playgama') {
+        this.signalPlaygama('gameplay_started');
       } else if (this.platform === 'crazygames') {
         window.CrazyGames?.SDK.game.gameplayStart();
       }
@@ -124,6 +227,8 @@ class PortalAdService {
     try {
       if (this.platform === 'poki') {
         window.PokiSDK?.gameplayStop();
+      } else if (this.platform === 'playgama') {
+        this.signalPlaygama('gameplay_stopped');
       } else if (this.platform === 'crazygames') {
         window.CrazyGames?.SDK.game.gameplayStop();
       }
@@ -176,6 +281,7 @@ class PortalAdService {
 
   public async showRewardedAd(placement: RewardPlacement): Promise<boolean> {
     if (this.adInFlight) return false;
+    if (this.platform === 'playgama' && !this.isRewardedAvailable()) return false;
     this.adInFlight = true;
 
     const wasPlaying = this.isPlayingSignalActive;
@@ -191,7 +297,13 @@ class PortalAdService {
     let portalAdShown = false;
 
     try {
-      if (this.platform === 'poki' && window.PokiSDK) {
+      if (this.platform === 'playgama') {
+        // Keep the game paused, blocked and muted while the ad is requested/played.
+        this.setPortalAdOverlay(true, 'rewarded', labels[placement]);
+        portalAdShown = true;
+        soundEngine.setAdMuted(true);
+        rewarded = await this.requestPlaygamaAd('rewarded', placement);
+      } else if (this.platform === 'poki' && window.PokiSDK) {
         rewarded = await window.PokiSDK.rewardedBreak(() => {
           soundEngine.setAdMuted(true);
         });
@@ -220,6 +332,7 @@ class PortalAdService {
 
   public async showInterstitialAd(): Promise<void> {
     if (this.adInFlight) return;
+    if (this.platform === 'playgama' && !this.isInterstitialAvailable()) return;
     this.adInFlight = true;
 
     const wasPlaying = this.isPlayingSignalActive;
@@ -228,7 +341,12 @@ class PortalAdService {
     let portalAdShown = false;
 
     try {
-      if (this.platform === 'poki' && window.PokiSDK) {
+      if (this.platform === 'playgama') {
+        this.setPortalAdOverlay(true, 'interstitial', '');
+        portalAdShown = true;
+        soundEngine.setAdMuted(true);
+        await this.requestPlaygamaAd('interstitial', 'game_over');
+      } else if (this.platform === 'poki' && window.PokiSDK) {
         await window.PokiSDK.commercialBreak(() => {
           soundEngine.setAdMuted(true);
         });

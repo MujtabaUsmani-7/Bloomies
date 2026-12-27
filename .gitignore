@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-itch/
 dist-poki/
+dist-playgama/
 *.zip
 *.bak
 *.log

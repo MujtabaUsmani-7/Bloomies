@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
-import {stripTypeScriptTypes} from 'node:module';
+import {buildSync} from 'esbuild';
 
 const widgetFile=readFileSync('blog/garden-widget.html','utf8');
 const baseWidget=widgetFile.split('<script>')[1].split('</script>')[0];
 // Turn the three extra placements on with fake unit keys for the tests.
 const activeWidget=baseWidget.replace(/(gameBottom|postMid|postEnd):\{key:''/g,"$1:{key:'test-$1'");
 assert.notEqual(activeWidget,baseWidget,'test units should be enabled');
-const notify=stripTypeScriptTypes(readFileSync('src/game/blogRound.ts','utf8')).replace('export function','function');
+const notify=buildSync({
+  entryPoints:['src/game/blogRound.ts'],bundle:true,write:false,format:'iife',
+  globalName:'blog',define:{'process.env.NODE_ENV':'"production"'}
+}).outputFiles[0].text;
 const origin='https://bloomies.mustacreations.workers.dev';
 const parentOrigin='https://bloomiesgarden.blogspot.com';
 const OLD_KEY='c660d0c2a6d019532b7f6dffe05d7a0b';
@@ -164,7 +167,7 @@ function buildFixture({kind,storage,source=activeWidget,pathname}){
         assert.equal(data.phase,replay?'replay':'start');
         for(const fn of events.message||[])fn({data,source:game.contentWindow,origin});
       }};
-      vm.runInNewContext(notify+';notifyBlogRound(mode,replay,false)',{mode,replay,window:{parent,location:{origin}}});
+      vm.runInNewContext(notify+';blog.notifyBlogRound(mode,replay,false)',{mode,replay,window:{parent,location:{origin}}});
     },
     resize(w){context.innerWidth=w;for(const fn of events.resize||[])fn()},
     loads(){return scripts.map(s=>s.src)}

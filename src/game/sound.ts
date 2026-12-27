@@ -1,8 +1,42 @@
+import { isPlaygamaBuild } from './playgama';
+
+type FileSfxName = 'drop' | 'merge' | 'golden' | 'powerup' | 'gameover' | 'click';
+
+interface FileSfxDef {
+  file: string;
+  volume: number;
+  voices: number;
+}
+
+const FILE_SFX: Record<FileSfxName, FileSfxDef> = {
+  drop: { file: 'sfx-drop.mp3', volume: 0.6, voices: 3 },
+  merge: { file: 'sfx-merge.mp3', volume: 0.75, voices: 4 },
+  golden: { file: 'sfx-golden.mp3', volume: 0.75, voices: 2 },
+  powerup: { file: 'sfx-powerup.mp3', volume: 0.7, voices: 2 },
+  gameover: { file: 'sfx-gameover.mp3', volume: 0.7, voices: 1 },
+  click: { file: 'sfx-click.mp3', volume: 0.45, voices: 2 },
+};
+
+interface SfxPool {
+  els: HTMLAudioElement[];
+  next: number;
+  volume: number;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
   private adMuted = false;
   private hapticsEnabled = true;
+
+  // Playgama-only HTMLAudio playback (real BGM + compressed SFX files).
+  private fileAudioReady = false;
+  private bgm: HTMLAudioElement | null = null;
+  private sfxPools: Partial<Record<FileSfxName, SfxPool>> = {};
+  private musicStarted = false;
+  private platformAudioEnabled = true;
+  private platformPaused = false;
+  private documentHidden = false;
 
   constructor() {
     // iOS Safari can interrupt the AudioContext (phone call, backgrounding, app switch).
@@ -18,16 +52,22 @@ class SoundEngine {
       };
       document.addEventListener('touchend', resumeOnGesture, { passive: true });
       document.addEventListener('click', resumeOnGesture, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        this.documentHidden = document.visibilityState === 'hidden';
+        this.syncMusic();
+      });
     }
   }
 
   public setSettings(soundEnabled: boolean, hapticsEnabled: boolean) {
     this.enabled = soundEnabled;
     this.hapticsEnabled = hapticsEnabled;
+    this.syncMusic();
   }
 
   public setAdMuted(muted: boolean) {
     this.adMuted = muted;
+    if (muted) this.pauseAllFileSfx();
     if (this.ctx) {
       if (muted && this.ctx.state === 'running') {
         this.ctx.suspend().catch(() => {});
@@ -35,7 +75,105 @@ class SoundEngine {
         this.ctx.resume().catch(() => {});
       }
     }
+    this.syncMusic();
   }
+
+  // ---- Playgama platform audio / pause integration -------------------------
+
+  public setPlatformAudioEnabled(enabled: boolean) {
+    this.platformAudioEnabled = enabled;
+    this.syncMusic();
+  }
+
+  public setPlatformPaused(paused: boolean) {
+    this.platformPaused = paused;
+    this.syncMusic();
+  }
+
+  /** Begin/lazily resume the background music (Playgama build only). */
+  public startMusic() {
+    if (!isPlaygamaBuild()) return;
+    this.musicStarted = true;
+    this.ensureFileAudio();
+    this.syncMusic();
+  }
+
+  private canPlayAudio(): boolean {
+    return this.enabled && this.platformAudioEnabled && !this.adMuted;
+  }
+
+  private ensureFileAudio(): void {
+    if (this.fileAudioReady) return;
+    if (!isPlaygamaBuild() || typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    this.fileAudioReady = true;
+    const base = './audio/';
+
+    const bgm = new Audio(`${base}bgm.mp3`);
+    bgm.loop = true;
+    bgm.preload = 'auto';
+    bgm.volume = 0.5;
+    this.bgm = bgm;
+
+    (Object.keys(FILE_SFX) as FileSfxName[]).forEach((name) => {
+      const def = FILE_SFX[name];
+      const els: HTMLAudioElement[] = [];
+      for (let i = 0; i < def.voices; i++) {
+        const el = new Audio(`${base}${def.file}`);
+        el.preload = 'auto';
+        el.volume = def.volume;
+        els.push(el);
+      }
+      this.sfxPools[name] = { els, next: 0, volume: def.volume };
+    });
+  }
+
+  private syncMusic(): void {
+    const bgm = this.bgm;
+    if (!bgm) return;
+    const shouldPlay =
+      this.musicStarted && this.canPlayAudio() && !this.platformPaused && !this.documentHidden;
+    if (shouldPlay) {
+      if (bgm.paused) {
+        try {
+          const p = bgm.play();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Autoplay policies may require a user gesture; the next gesture retries.
+        }
+      }
+    } else if (!bgm.paused) {
+      bgm.pause();
+    }
+  }
+
+  private pauseAllFileSfx(): void {
+    if (!this.fileAudioReady) return;
+    Object.values(this.sfxPools).forEach((pool) => {
+      pool?.els.forEach((el) => {
+        if (!el.paused) el.pause();
+      });
+    });
+  }
+
+  private playFileSfx(name: FileSfxName): void {
+    if (!isPlaygamaBuild()) return;
+    this.ensureFileAudio();
+    if (!this.canPlayAudio() || this.platformPaused || this.documentHidden) return;
+    const pool = this.sfxPools[name];
+    if (!pool || pool.els.length === 0) return;
+    const el = pool.els[pool.next % pool.els.length];
+    pool.next = (pool.next + 1) % pool.els.length;
+    try {
+      el.currentTime = 0;
+      el.volume = pool.volume;
+      const p = el.play();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      // Missing file or blocked playback never breaks gameplay.
+    }
+  }
+
+  // ---- Procedural audio (non-Playgama builds, unchanged) -------------------
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled || this.adMuted) return null;
@@ -66,7 +204,17 @@ class SoundEngine {
     }
   }
 
+  /** Soft interface click (Playgama build only; real compressed SFX file). */
+  public playUiClick() {
+    if (!isPlaygamaBuild()) return;
+    this.playFileSfx('click');
+  }
+
   public playDrop() {
+    if (isPlaygamaBuild()) {
+      this.playFileSfx('drop');
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -88,6 +236,10 @@ class SoundEngine {
 
   public playMerge(stage: number, combo: number) {
     this.vibrate(combo >= 3 ? [14, 24, 18] : 12);
+    if (isPlaygamaBuild()) {
+      this.playFileSfx(stage === 10 ? 'golden' : 'merge');
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
 
@@ -150,6 +302,10 @@ class SoundEngine {
 
   public playPowerUp(kind: 'rain' | 'bee' | 'sunshine') {
     this.vibrate(15);
+    if (isPlaygamaBuild()) {
+      this.playFileSfx('powerup');
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -179,6 +335,10 @@ class SoundEngine {
 
   public playGameOver() {
     this.vibrate([30, 40, 30]);
+    if (isPlaygamaBuild()) {
+      this.playFileSfx('gameover');
+      return;
+    }
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;

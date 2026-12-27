@@ -197,6 +197,254 @@
   }
 }
 
+/* -------------------------------------------------------------------------
+   Playgama layout (html.playgama-mode is set by initPlaygamaRuntime()).
+   The game is embedded in portal iframes of any size/aspect ratio, so:
+   - no page scrollbars (the page is exactly one viewport tall),
+   - the play column shrinks to fit the playfield, HUD, power-up dock and
+     action bar in the available height (1:1 square, portrait and landscape),
+   - the companion sidebar is hidden (every feature stays reachable through
+     the HUD buttons, dock, action bar, title and game-over overlays).
+   Other builds never receive .playgama-mode and keep their existing layout.
+   ------------------------------------------------------------------------- */
+html.playgama-mode,
+html.playgama-mode body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+html.playgama-mode #root {
+  height: 100%;
+}
+html.playgama-mode .safe-area-page {
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+html.playgama-mode header {
+  flex: 0 0 auto;
+}
+html.playgama-mode .game-header-inner {
+  max-width: none;
+  gap: 10px;
+  padding: 6px 10px;
+}
+html.playgama-mode .game-main {
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: none;
+  min-height: 0;
+  gap: 0;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+html.playgama-mode .game-main > aside {
+  display: none;
+}
+html.playgama-mode .play-column {
+  /* 460px cap; limited by available width; limited by height so that the
+     playfield (420:600), HUD, dock and action bar always fit. 270px is the
+     measured height of header + padding + HUD + dock + action bar, plus slack. */
+  --pg-w: min(460px, 100%, calc((100dvh - 270px) * 0.7));
+  position: relative;
+  width: var(--pg-w);
+  max-width: 100%;
+  flex: 0 0 auto;
+  min-height: 0;
+  container-type: inline-size;
+}
+html.playgama-mode .play-fit {
+  width: 100%;
+}
+html.playgama-mode .play-hud {
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+}
+html.playgama-mode .play-dock {
+  gap: 6px;
+  margin-top: 8px;
+}
+html.playgama-mode .play-actionbar {
+  gap: 6px;
+  margin-top: 8px;
+}
+/* "New Bloom Unlocked" toast floats over the top of the pot instead of pushing
+   the column taller than the viewport. */
+html.playgama-mode .play-column > div.mb-2 {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100% - 8px);
+  margin: 0;
+  transform: translateX(-50%);
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(74, 53, 80, 0.18);
+}
+/* Narrow play column (small screens / square): keep the HUD and dock compact. */
+@container (max-width: 340px) {
+  html.playgama-mode .play-hud > :nth-child(2),
+  html.playgama-mode .play-hud-best {
+    display: none;
+  }
+  html.playgama-mode .play-actionbar button {
+    gap: 3px;
+    padding-left: 4px;
+    padding-right: 4px;
+    font-size: 11px;
+  }
+  html.playgama-mode .play-actionbar button svg {
+    display: none;
+  }
+  html.playgama-mode .play-dock-btn {
+    min-height: 44px;
+    padding: 6px 2px;
+  }
+  html.playgama-mode .play-dock-icon {
+    display: none;
+  }
+  html.playgama-mode .play-dock-btn .text-xs {
+    font-size: 11px;
+  }
+  html.playgama-mode .play-dock-btn .font-mono {
+    font-size: 10px;
+  }
+}
+@media (max-width: 400px) {
+  /* Narrow phones: keep the brand, pause, mute and primary action on one line. */
+  html.playgama-mode .game-header-inner {
+    gap: 6px;
+    padding: 5px 8px;
+  }
+  html.playgama-mode .game-header-inner > button:first-child {
+    font-size: 1.25rem;
+    min-height: 36px;
+  }
+  html.playgama-mode .game-header-inner > div {
+    gap: 4px;
+  }
+  html.playgama-mode .game-header-inner > div > button {
+    height: 36px;
+    min-height: 36px;
+  }
+  html.playgama-mode .game-header-inner > div > button[aria-label] {
+    width: 36px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  html.playgama-mode .game-header-inner > div > button:last-child {
+    padding-left: 9px;
+    padding-right: 9px;
+    font-size: 11px;
+  }
+}
+@media (min-width: 1024px) {
+  /* Two-column header (nav visible, no action bar): more room for the pot. */
+  html.playgama-mode .play-column {
+    --pg-w: min(560px, 100%, calc((100dvh - 220px) * 0.7));
+  }
+}
+/* Short landscape viewports (landscape phones, wide embedded players):
+   place the playfield on the left and stack the HUD, power-up dock and
+   navigation buttons beside it so nothing is clipped or scrolled. */
+@media (orientation: landscape) and (max-height: 520px) {
+  html.playgama-mode .game-main {
+    padding: 6px 8px;
+  }
+  html.playgama-mode .play-column {
+    display: grid;
+    grid-template-columns: auto minmax(148px, 220px);
+    grid-template-rows: auto auto auto minmax(0, auto);
+    column-gap: 10px;
+    row-gap: 6px;
+    align-content: center;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    max-width: 100%;
+    height: 100%;
+    container-type: normal;
+  }
+  html.playgama-mode .playfield-frame {
+    grid-column: 1;
+    grid-row: 1 / span 4;
+    width: auto;
+    height: calc(100dvh - 66px);
+    aspect-ratio: 420 / 600;
+    justify-self: center;
+  }
+  html.playgama-mode .play-hud {
+    grid-column: 2;
+    grid-row: 1;
+    flex-wrap: nowrap;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 8px;
+  }
+  html.playgama-mode .play-hud > :nth-child(2),
+  html.playgama-mode .play-hud-best {
+    display: none;
+  }
+  html.playgama-mode .play-hud-score {
+    font-size: 1.15rem;
+  }
+  html.playgama-mode .play-dock {
+    grid-column: 2;
+    grid-row: 2;
+    gap: 4px;
+    margin: 0;
+  }
+  html.playgama-mode .play-dock-btn {
+    min-height: 44px;
+    padding: 4px 2px;
+  }
+  html.playgama-mode .play-dock-icon {
+    display: none;
+  }
+  html.playgama-mode .play-dock-btn .text-xs {
+    font-size: 11px;
+    line-height: 1.2;
+  }
+  html.playgama-mode .play-dock-btn .font-mono {
+    font-size: 10px;
+  }
+  html.playgama-mode .play-actionbar {
+    grid-column: 2;
+    grid-row: 3;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin: 0;
+  }
+  html.playgama-mode .play-actionbar button {
+    min-height: 34px;
+    gap: 3px;
+    padding: 4px 4px;
+    font-size: 11px;
+  }
+  html.playgama-mode .play-actionbar button svg {
+    display: none;
+  }
+  html.playgama-mode .play-column > div.mb-2 {
+    position: static;
+    grid-column: 2;
+    grid-row: 4;
+    width: auto;
+    max-width: 100%;
+    margin: 0;
+    padding: 3px 6px;
+    transform: none;
+    font-size: 10px;
+    line-height: 1.25;
+    box-shadow: none;
+  }
+}
+
 @keyframes gentle-float {
   0%, 100% {
     transform: translateY(0px);

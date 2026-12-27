@@ -2,6 +2,7 @@ import M from 'matter-js';
 import { FLOWER_STAGES as flowers, POT_SKINS } from '../game/flowers';
 import type { PotSkinId, PowerUpType } from '../game/types';
 import { pickDropStage } from '../game/daily';
+import { getBridgeValue, isPlaygamaMode, setBridgeValue } from '../game/playgama';
 import { soundEngine as audio } from '../game/sound';
 import { W, clamp, dist, type Point, type WildPhase } from './wildConfig';
 import { arena, wind } from './arenas';
@@ -13,7 +14,8 @@ const saveKey='bloomies_wild_records_v1';
 export function records(){
   const blank={best:0,arena:1,discoveries:[] as string[]};
   try{
-    const data=JSON.parse(localStorage.getItem(saveKey)??'null');
+    const raw=isPlaygamaMode()?getBridgeValue(saveKey):localStorage.getItem(saveKey);
+    const data=JSON.parse(raw??'null');
     if(data&&Number.isSafeInteger(data.best)&&Number.isInteger(data.arena)&&Array.isArray(data.discoveries)){
       blank.best=data.best; blank.arena=data.arena;
       blank.discoveries=data.discoveries.filter((v:unknown)=>typeof v==='string');
@@ -86,7 +88,7 @@ export class WildRun {
   private save(){
     this.record.best=Math.max(this.record.best,this.score);
     this.record.arena=Math.max(this.record.arena,this.field.level);
-    try{localStorage.setItem(saveKey,JSON.stringify(this.record))}catch{/* session-only record */}
+    try{const serialized=JSON.stringify(this.record);if(isPlaygamaMode())setBridgeValue(saveKey,serialized);else localStorage.setItem(saveKey,serialized)}catch{/* session-only record */}
   }
   private change(phase:WildPhase){
     this.phase=phase;this.phaseMs=0;this.power=null;this.swap=undefined;this.contacts.length=0;

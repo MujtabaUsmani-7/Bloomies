@@ -36,6 +36,11 @@ import {
   sanitizePlayerName,
   submitGlobalScore,
 } from './game/leaderboard';
+import {
+  markGameReady,
+  setGameLoadingProgress,
+  usePlaygamaState,
+} from './game/playgama';
 import { soundEngine } from './game/sound';
 import { loadProgress, saveProgress } from './game/storage';
 import {
@@ -71,14 +76,63 @@ interface LastRunState {
 }
 
 export default function App() {
+  const playgama = usePlaygamaState();
+
+  // Required startup order on Playgama: after Bridge initialization and the
+  // game's first render, report 100% loading and send `game_ready` once the
+  // first playable frame (title menu) is actually on screen.
+  useEffect(() => {
+    if (!playgama.active) return;
+    let cancelled = false;
+    const announceReady = async () => {
+      try {
+        await Promise.race([document.fonts?.ready, new Promise(resolve => setTimeout(resolve, 2500))]);
+      } catch {
+        // Fonts are optional for sending game_ready.
+      }
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (cancelled) return;
+          setGameLoadingProgress(100);
+          markGameReady();
+        });
+      });
+    };
+    void announceReady();
+    return () => {
+      cancelled = true;
+    };
+  }, [playgama.active]);
+
+  // Interface click SFX for every garden (Playgama build uses real compressed audio files).
+  useEffect(() => {
+    if (!playgama.active) return;
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('button, [role="button"], a')) soundEngine.playUiClick();
+    };
+    document.addEventListener('click', onClick, true);
+    return () => document.removeEventListener('click', onClick, true);
+  }, [playgama.active]);
+
   const [garden, setGarden] = useState<GameMode>('classic');
-  return garden === 'wild'
-    ? <WildGarden onExit={() => setGarden('classic')} />
-    : <StandardGarden onWild={() => setGarden('wild')} />;
+  return <>
+    {playgama.sessionOnly && <div role="status" className="fixed bottom-1 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-white px-3 py-1 text-center text-xs pointer-events-none">
+      Saves unavailable. Progress lasts until you reload.
+    </div>}
+    {garden === 'wild'
+      ? <WildGarden onExit={() => setGarden('classic')} />
+      : <StandardGarden onWild={() => setGarden('wild')} />}
+  </>;
 }
 
 function StandardGarden({ onWild }: { onWild: () => void }) {
   const canvasRef = useRef<BloomiesCanvasHandle | null>(null);
+  const playgama = usePlaygamaState();
+  const playgamaActive = playgama.active;
+  const playgamaTouch =
+    playgamaActive && (playgama.deviceType === 'mobile' || playgama.deviceType === 'tablet');
+  const platformPaused = playgamaActive && playgama.paused;
 
   const [progress, setProgress] = useState<PlayerProgress>(() => loadProgress());
   const [gameState, setGameState] = useState<GameState>('TITLE_MENU');
@@ -131,7 +185,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
   useEffect(() => {
     portalAds.setPreviewListener(setAdPreview);
-    portalAds.init().then((platform) => setAdsAvailable(platform !== 'standalone'));
+    portalAds
+      .init()
+      .then(() => setAdsAvailable(portalAds.isRewardedAvailable()))
+      .catch(() => setAdsAvailable(false));
     return () => portalAds.setPreviewListener(null);
   }, []);
 
@@ -140,33 +197,57 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
     saveProgress(progress);
   }, [progress]);
 
-  // Any modal or simulated ad break freezes the garden so nothing moves behind overlays.
+  // Playgama platform audio/pause state and real background music (Playgama build only).
+  useEffect(() => {
+    if (!playgamaActive) return;
+    soundEngine.setPlatformAudioEnabled(playgama.audioEnabled);
+    soundEngine.setPlatformPaused(playgama.paused);
+    soundEngine.startMusic();
+  }, [playgamaActive, playgama.audioEnabled, playgama.paused]);
+
+  useEffect(() => {
+    if (!playgamaActive) return;
+    // Autoplay policies: unlock/resume the BGM on the first user interaction.
+    const unlock = () => soundEngine.startMusic();
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+    window.addEventListener('touchstart', unlock, { passive: true });
+    return () => {
+      window.removeEventListener('pointerdown', unlock);
+      window.removeEventListener('keydown', unlock);
+      window.removeEventListener('touchstart', unlock);
+    };
+  }, [playgamaActive]);
+
+  // Any modal, ad break, or platform pause freezes the garden so nothing moves behind overlays.
   const gardenOverlayOpen =
     showCollection || showPots || showShare || showLeaderboard || adPreview.active;
+  const gameFrozen = gardenOverlayOpen || platformPaused;
 
-  // Signal active gameplay state to Poki / CrazyGames SDKs
+  // Signal active gameplay to the portal SDK
   useEffect(() => {
-    const isActivelyPlaying = gameState === 'PLAYING' && !gardenOverlayOpen;
+    const isActivelyPlaying = gameState === 'PLAYING' && !gameFrozen;
     if (isActivelyPlaying) {
       portalAds.gameplayStart();
     } else {
       portalAds.gameplayStop();
     }
-  }, [gameState, gardenOverlayOpen]);
+  }, [gameState, gameFrozen]);
 
-  // Keyboard pause/resume: P toggles pause during a run; Escape resumes when paused.
-  // (Open modals handle their own Escape key.)
+  // Keyboard pause/resume: P or Escape toggles pause during a run.
+  // (Open modals handle their own Escape key and mark the event as handled.)
+  // Playgama reserves Escape for the browser, so that build only binds P.
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (gardenOverlayOpen) return;
+      if (gardenOverlayOpen || platformPaused) return;
       const target = event.target as HTMLElement | null;
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
         return;
       }
       const key = event.key.toLowerCase();
-      if (key === 'p' || (event.key === 'Escape' && gameState === 'PAUSED')) {
+      if (key === 'p' || (key === 'escape' && !playgamaActive)) {
         if (gameState === 'PLAYING') {
           event.preventDefault();
           setGameState('PAUSED');
@@ -178,7 +259,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [gameState, gardenOverlayOpen]);
+  }, [gameState, gardenOverlayOpen, platformPaused, playgamaActive]);
 
   // Trigger portal happytime on big combos (x4+)
   useEffect(() => {
@@ -198,7 +279,9 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   const startNewRun = useCallback(
     async (targetMode: LeaderboardMode, allowInterstitial = false) => {
       notifyBlogRound(targetMode, allowInterstitial, progress.adsRemoved);
-      if (adsAvailable && allowInterstitial && !progress.adsRemoved && progress.gameOversSinceAd >= 3) {
+      // Playgama interstitials are requested once at the game-over break
+      // (handleGameOver), never a second time on Play Again.
+      if (portalAds.getPlatform() !== 'playgama' && adsAvailable && allowInterstitial && !progress.adsRemoved && progress.gameOversSinceAd >= 3) {
         await portalAds.showInterstitialAd();
         setProgress((prev) => ({ ...prev, gameOversSinceAd: 0 }));
       }
@@ -335,6 +418,13 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           localScores: record ? addLocalScore(prev.localScores, record) : prev.localScores,
         };
       });
+
+      // Playgama: the overflow game-over screen is a natural interstitial break.
+      // Bridge owns frequency/timing — if the call comes too early it reports
+      // `failed` (skipped) and the game-over screen is shown without blocking.
+      if (portalAds.getPlatform() === 'playgama' && portalAds.isInterstitialAvailable()) {
+        void portalAds.showInterstitialAd();
+      }
     },
     [mode, todayKey]
   );
@@ -491,7 +581,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
           ? 'Couldn’t reach the global board.'
           : 'Saved to this device’s leaderboard.';
   const showFirstDropHint =
-    gameState === 'PLAYING' && !gardenOverlayOpen && hud.dropCount === 0 && !activePowerUp;
+    gameState === 'PLAYING' && !gameFrozen && hud.dropCount === 0 && !activePowerUp;
 
   return (
     <div
@@ -559,8 +649,36 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
             </button>
           </nav>
 
-          {/* Zone 3: Single Primary Action */}
-          <div className="shrink-0">
+          {/* Zone 3: Primary Action + Playgama platform utility controls */}
+          <div className="flex shrink-0 items-center gap-2">
+            {playgamaActive && (
+              <>
+                {gameState === 'PLAYING' && (
+                  <button
+                    type="button"
+                    onClick={() => setGameState('PAUSED')}
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
+                    aria-label="Pause game"
+                  >
+                    <Pause className="h-4 w-4" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
+                  }
+                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
+                  aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
+                >
+                  {progress.soundEnabled ? (
+                    <Volume2 className="h-4 w-4" />
+                  ) : (
+                    <VolumeX className="h-4 w-4 text-[#4A3550]/45" />
+                  )}
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => startNewRun(mode, gameState === 'GAME_OVER')}
@@ -628,7 +746,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
               gameState={gameState}
               mode={mode}
               skin={activeSkin}
-              paused={gardenOverlayOpen}
+              paused={gameFrozen}
               activePowerUp={activePowerUp}
               onCancelPowerUp={() => setActivePowerUp(null)}
               onConsumePowerUp={handleConsumePowerUp}
@@ -642,7 +760,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
               <div className="pointer-events-none absolute inset-x-0 bottom-4 flex justify-center px-3">
                 <div className="rounded-full bg-[#4A3550]/85 px-3.5 py-1.5 text-[11px] font-bold text-[#FFF8F2] shadow-md">
                   Drag to aim, release to drop
-                  <span className="hidden sm:inline"> · or ← → then Space</span>
+                  <span className={playgamaTouch ? 'hidden' : 'hidden sm:inline'}> · or ← → then Space</span>
                 </div>
               </div>
             )}
@@ -660,7 +778,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
                     Slide to aim, release to drop. Match twin flowers to evolve through 11 blooms without letting the pot overflow.
                   </p>
-                  <p className="title-kbd-hint mt-1.5 hidden text-[11px] font-semibold text-[#4A3550]/60 sm:block">
+                  <p className={`title-kbd-hint mt-1.5 text-[11px] font-semibold text-[#4A3550]/60 ${playgamaTouch ? 'hidden' : 'hidden sm:block'}`}>
                     Keyboard: ← → to aim · Space to drop · P to pause
                   </p>
 
@@ -725,9 +843,11 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                 <p className="mt-1.5 text-sm text-[#4A3550]/75">
                   Take a breath. Your flowers are resting safely.
                 </p>
-                <p className="mt-1 text-[11px] font-semibold text-[#4A3550]/55">
-                  Press P or Esc to resume
-                </p>
+                {(!playgamaActive || (!playgamaTouch && !platformPaused)) && (
+                  <p className="mt-1 text-[11px] font-semibold text-[#4A3550]/55">
+                    {playgamaActive ? 'Press P to resume' : 'Press P or Esc to resume'}
+                  </p>
+                )}
                 <div className="mt-6 flex w-full max-w-[230px] flex-col gap-2.5">
                   <button
                     type="button"

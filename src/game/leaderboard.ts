@@ -1,3 +1,4 @@
+import { isPlaygamaMode } from './playgama';
 import {
   LeaderboardEntry,
   LeaderboardMode,
@@ -77,6 +78,8 @@ export function normalizeEndpoint(raw: unknown): string {
 // Only deployment-controlled configuration may select a JSONP script source.
 export function getLeaderboardEndpoint(): string {
   if (typeof window === 'undefined') return '';
+  // Playgama builds must not call external services; scores stay on-device via Bridge Storage.
+  if (isPlaygamaMode()) return '';
   return normalizeEndpoint(window.BLOOMIES_CONFIG?.leaderboardUrl);
 }
 
@@ -203,10 +206,14 @@ function boardCacheKey(mode: LeaderboardMode, date: string): string {
 
 type CacheStore = Record<string, { updatedAt: number; entries: LeaderboardEntry[]; playerRank?: number; playerBest?: number; total?: number }>;
 
+// In the Playgama build the local leaderboard is derived from Bridge-backed
+// progress, so the optional board cache lives only in memory (no localStorage).
+let playgamaCacheRaw: string | null = null;
+
 function readCacheStore(): CacheStore {
   if (typeof window === 'undefined') return {};
   try {
-    const raw = window.localStorage.getItem(CACHE_STORAGE_KEY);
+    const raw = isPlaygamaMode() ? playgamaCacheRaw : window.localStorage.getItem(CACHE_STORAGE_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw);
     return parsed && typeof parsed === 'object' ? (parsed as CacheStore) : {};
@@ -218,7 +225,12 @@ function readCacheStore(): CacheStore {
 function writeCacheStore(store: CacheStore): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(store));
+    const serialized = JSON.stringify(store);
+    if (isPlaygamaMode()) {
+      playgamaCacheRaw = serialized;
+    } else {
+      window.localStorage.setItem(CACHE_STORAGE_KEY, serialized);
+    }
   } catch {
     // Storage may be blocked (sandboxed iframe or private mode) — cache is optional
   }

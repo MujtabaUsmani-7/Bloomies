@@ -1,7 +1,9 @@
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
 import { Coins, Flower2, Pause, ChevronLeft, CloudRain, Sun, ArrowLeftRight } from 'lucide-react';
-import { portalAds } from '../game/ads';
+import { AdBreakOverlay } from '../components/AdBreakOverlay';
+import { portalAds, type AdBreakPreviewState } from '../game/ads';
+import { getPlaygamaState, isPlaygamaMode, usePlaygamaState } from '../game/playgama';
 import { soundEngine } from '../game/sound';
 import { loadProgress } from '../game/storage';
 import { FlowerThumbnail } from '../components/FlowerThumbnail';
@@ -20,7 +22,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   const events=new AbortController(),options={signal:events.signal};
   let gesture:{id:number;point:Point;phase:string}|undefined;
   function pointer(e:PointerEvent){
-    if(run.paused||(!run.canPlay&&!run.fever))return;
+    if(getPlaygamaState().paused||run.paused||(!run.canPlay&&!run.fever))return;
     const rect=canvas.getBoundingClientRect();
     const p={x:(e.clientX-rect.left)*420/rect.width,y:(e.clientY-rect.top)*600/rect.height};
     const a=run.field,world={x:a.mid+(p.x-210)*a.zoom,y:590+(p.y-590)*a.zoom};
@@ -50,12 +52,12 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   window.addEventListener('blur',()=>{gesture=undefined},options);
   window.addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(e.ctrlKey||e.altKey||e.metaKey)return;
+    if(getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(import.meta.env.DEV){
       if(e.shiftKey&&['d','v','f','p'].includes(key)){if(!e.repeat)WildRun.debug(run,key);return}
     }
     if(run.phase==='draft'){if(!e.repeat)run.choose(Number(key)-1);return}
-    if(key==='p'||key==='escape'){if(!e.repeat)run.pause();gesture=undefined;return}
+    if(key==='p'||(key==='escape'&&!isPlaygamaMode())){if(!e.repeat)run.pause();gesture=undefined;return}
     if(!run.canPlay)return;
     if(key==='arrowleft'||key==='arrowright'){
       run.aim=run.field.aim(run.aim+(key==='arrowleft'?-14:14),run.radius(run.current));
@@ -71,7 +73,9 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   let last=performance.now(),frame=0;
   function loop(now:number){
     const phase=run.phase;
-    run.tick(now-last);last=now;
+    if(getPlaygamaState().paused)gesture=undefined;
+    else run.tick(now-last);
+    last=now;
     if(run.paused||phase!==run.phase)gesture=undefined;
     if(!run.paused&&run.phase!=='draft')render(c,run,reduced);
     if(run.phase==='gameover'){events.abort();return}
@@ -87,6 +91,15 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const canvas=useRef<HTMLCanvasElement>(null);
   const game=useRef<WildRun|null>(null);
   const [s,update]=useState<Snapshot>();
+  const playgama=usePlaygamaState();
+  const [ad,setAd]=useState<AdBreakPreviewState>();
+  const lastAdRun=useRef(-1);
+  useEffect(()=>{
+    portalAds.setPreviewListener(setAd);
+    return ()=>portalAds.setPreviewListener(null);
+  },[]);
+  const playgamaActive=playgama.active;
+  const playgamaTouch=playgamaActive&&(playgama.deviceType==='mobile'||playgama.deviceType==='tablet');
   useEffect(()=>{
     soundEngine.setSettings(progress.soundEnabled,progress.hapticsEnabled);
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
@@ -94,14 +107,28 @@ export function WildGarden({onExit}:{onExit:()=>void}){
     game.current=run;update(run.snapshot());
     return attach(canvas.current!,run);
   },[iteration,progress]);
-  const active=!!s&&!s.paused&&s.phase!=='gameover'&&s.phase!=='draft';
+  useEffect(()=>{
+    if(!playgamaActive)return;
+    soundEngine.setPlatformAudioEnabled(playgama.audioEnabled);
+    soundEngine.setPlatformPaused(playgama.paused);
+    soundEngine.startMusic();
+  },[playgamaActive,playgama.audioEnabled,playgama.paused]);
+  // Platform pauses freeze the frame loop separately from the player's pause.
+  const blocked=playgama.paused||!!ad?.active;
+  const active=!blocked&&!!s&&!s.paused&&s.phase!=='gameover'&&s.phase!=='draft';
   useEffect(()=>{
     if(active)portalAds.gameplayStart();else portalAds.gameplayStop();
     return ()=>portalAds.gameplayStop();
   },[active]);
   const over=s?.phase==='gameover';
+  useEffect(()=>{
+    if(!over||!playgamaActive||lastAdRun.current===iteration||!portalAds.isInterstitialAvailable())return;
+    lastAdRun.current=iteration;
+    void portalAds.showInterstitialAd();
+  },[over,playgamaActive,iteration]);
   return <main className="safe-area-page wild-page">
-    <section className="wild-layout">
+    {ad&&<AdBreakOverlay preview={ad}/>}
+    <section className="wild-layout" inert={blocked}>
       <header>
         <div className="wild-row wild-nav">
           <button aria-label="Back to gardens" onClick={onExit}><ChevronLeft size={19}/>Gardens</button>
@@ -118,7 +145,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
         </>}
       </header>
       <section className="wild-frame">
-        <canvas ref={canvas} tabIndex={0} aria-label="Wild Garden. Aim with arrows and drop with Space. Pause with P."/>
+        <canvas ref={canvas} tabIndex={0} aria-label={playgamaTouch?'Wild Garden. Drag to aim and release to drop. Use the Pause button to pause.':'Wild Garden. Aim with arrows and drop with Space. Pause with P.'}/>
         {s?.phase==='draft'&&<DraftModal hand={s.hand} choose={i=>game.current?.choose(i)}/>}
         {s&&(over||s.paused)&&<div className="wild-dialog" role="dialog" aria-label={over?'Game over':'Paused'}>
           <small>WILD GARDEN · LOCAL RECORDS</small>
@@ -128,6 +155,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           {s.record.discoveries.length>0&&<p>{s.record.discoveries.join(' · ')}</p>}
           {!over&&<p>{s.phase==='supernova_fever'?'Swipe or tap gold orbs to raise your multiplier. Stop pests before they reach the Lotus.':
             'Match twins to grow. Nearby twins sprout vines. Hit a Daisy with a fast Marigold to make a Snapdragon. Match two Golden Lotuses to start Fever.'}</p>}
+          {!over&&!playgamaTouch&&<p style={{opacity:.7,fontSize:12}}>{playgamaActive?'Press P to resume':'Press P or Esc to resume'}</p>}
           {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
           <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
           <button onClick={onExit}>All gardens</button>

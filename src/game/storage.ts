@@ -4,6 +4,7 @@ import {
   sanitizePlayerId,
   sanitizePlayerName,
 } from './leaderboard';
+import { getBridgeValue, isPlaygamaMode, setBridgeValue } from './playgama';
 import { PlayerProgress, ScoreRecord } from './types';
 
 const STORAGE_KEY = 'bloomies_garden_progress_v1';
@@ -61,7 +62,8 @@ function sanitizeLocalScores(raw: unknown): ScoreRecord[] {
 export function loadProgress(): PlayerProgress {
   if (typeof window === 'undefined') return DEFAULT_PROGRESS;
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
+    // Playgama requires all persistence through Bridge Storage (preloaded before render).
+    const raw = isPlaygamaMode() ? getBridgeValue(STORAGE_KEY) : window.localStorage.getItem(STORAGE_KEY);
     if (!raw) {
       return {
         ...DEFAULT_PROGRESS,
@@ -109,7 +111,12 @@ function makeFreshPlayerId(): string {
 export function saveProgress(progress: PlayerProgress): void {
   if (typeof window === 'undefined') return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+    const serialized = JSON.stringify(progress);
+    if (isPlaygamaMode()) {
+      setBridgeValue(STORAGE_KEY, serialized);
+    } else {
+      window.localStorage.setItem(STORAGE_KEY, serialized);
+    }
   } catch {
     // Ignore storage quota errors cleanly
   }

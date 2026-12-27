@@ -17,7 +17,7 @@ export function AdBreakOverlay({ preview }: AdBreakOverlayProps) {
   const subtitle = isPortalAd
     ? preview.kind === 'rewarded'
       ? 'Your reward will be ready as soon as the ad ends.'
-      : 'The next round starts as soon as the ad ends.'
+      : 'Your game will resume as soon as the ad ends.'
     : preview.placementLabel;
 
   return (

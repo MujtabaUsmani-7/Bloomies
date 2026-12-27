@@ -1,0 +1,23 @@
+{
+  "advertisement": {
+    "minimumDelayBetweenInterstitial": 60,
+    "interstitial": {
+      "disable": false,
+      "preloadOnStart": "game_over",
+      "placementFallback": "game_over",
+      "placements": [
+        { "id": "game_over" }
+      ]
+    },
+    "rewarded": {
+      "disable": false,
+      "preloadOnStart": "second_chance",
+      "placementFallback": "bonus_coins",
+      "placements": [
+        { "id": "second_chance" },
+        { "id": "double_coins" },
+        { "id": "bonus_coins" }
+      ]
+    }
+  }
+}
