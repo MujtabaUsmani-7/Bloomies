@@ -27,7 +27,7 @@ import { EvolutionWheel } from './components/EvolutionWheel';
 import { FlowerThumbnail } from './components/FlowerThumbnail';
 import { LeaderboardModal } from './components/LeaderboardModal';
 import { PotSkinsModal } from './components/PotSkinsModal';
-import { ShareCardModal } from './components/ShareCardModal';
+import { ShareCardModal, webCards } from './components/ShareCardModal';
 import { AdBreakPreviewState, portalAds } from './game/ads';
 import { missions, getTodayDateKey } from './game/daily';
 import { FLOWER_STAGES, POT_SKINS, POWER_UP_META } from './game/flowers';
@@ -906,6 +906,8 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                   >
                     Resume Growing
                   </button>
+                  {webCards && <button type="button" onClick={() => setShowShare(true)}
+                    className="rounded-2xl bg-[#aee9d0] py-2.5 text-sm font-bold text-[#4A3550]">Share Bloom</button>}
                   {hud.dropCount > 0 && <RainOffer claimed={rainClaimed} grant={() => {
                     setRainClaimed(true);
                     setProgress(prev => ({ ...prev, powerUps: { ...prev.powerUps, rain: prev.powerUps.rain + 1 } }));
@@ -1260,10 +1262,11 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
       <ShareCardModal
         open={showShare}
-        score={hud.score > 0 ? hud.score : progress.bestScore}
-        bestStage={hud.score > 0 ? hud.highestStage : progress.highestStage}
-        maxCombo={hud.score > 0 ? hud.maxCombo : progress.bestCombo}
-        mode={mode}
+        score={gameState !== 'TITLE_MENU' ? hud.score : progress.bestScore}
+        bestStage={gameState !== 'TITLE_MENU' ? hud.highestStage : progress.highestStage}
+        maxCombo={gameState !== 'TITLE_MENU' ? hud.maxCombo : progress.bestCombo}
+        mode={gameState === 'TITLE_MENU' ? 'records' : mode}
+        dateKey={runDateRef.current}
         onClose={() => setShowShare(false)}
       />
 

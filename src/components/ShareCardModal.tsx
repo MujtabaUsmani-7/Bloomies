@@ -1,127 +1,78 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy, Download, X } from 'lucide-react';
-import { FLOWER_STAGES } from '../game/flowers';
-import { formatReadableDate, getTodayDateKey } from '../game/daily';
-import { renderShareCardDataUrl } from '../game/renderer';
-import { GameMode } from '../game/types';
-import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
+import {useState} from 'react';
+import {X} from 'lucide-react';
+import {FLOWER_STAGES} from '../game/flowers';
+import {formatReadableDate, getTodayDateKey} from '../game/daily';
+import {renderShareCardDataUrl} from '../game/renderer';
+import {handleBackdropClick, useModalDismiss} from './useModalDismiss';
 
-interface ShareCardModalProps {
+export const webCards = ['bloomies.mustacreations.workers.dev','localhost','127.0.0.1'].includes(location.hostname);
+const site = 'https://bloomiesgarden.blogspot.com/';
+interface Props {
   open: boolean;
   score: number;
   bestStage: number;
   maxCombo: number;
-  mode: GameMode;
+  mode: 'classic'|'daily'|'wild'|'records';
+  dateKey?: string;
+  arena?: number;
   onClose: () => void;
 }
 
-export function ShareCardModal({
-  open,
-  score,
-  bestStage,
-  maxCombo,
-  mode,
-  onClose,
-}: ShareCardModalProps) {
-  const [dataUrl, setDataUrl] = useState('');
-  const [copied, setCopied] = useState(false);
-  useModalDismiss(open, onClose);
+export function ShareCardModal(props: Props) {
+  useModalDismiss(props.open, props.onClose);
+  return props.open ? <Card {...props}/> : null;
+}
 
-  useEffect(() => {
-    if (!open) return;
-    const modeLabel = mode === 'daily' ? 'Daily Garden' : 'Classic Garden';
-    const dateLabel = formatReadableDate(getTodayDateKey());
-    const url = renderShareCardDataUrl({
-      score,
-      bestStage,
-      maxCombo,
-      modeLabel,
-      dateLabel,
-    });
-    setDataUrl(url);
-    setCopied(false);
-  }, [open, score, bestStage, maxCombo, mode]);
-
-  if (!open) return null;
-
-  const flowerName = FLOWER_STAGES[bestStage]?.name || 'Seed';
-
-  const handleDownload = () => {
-    if (!dataUrl) return;
-    const link = document.createElement('a');
-    link.href = dataUrl;
-    link.download = `bloomies-${flowerName.toLowerCase().replace(/\s+/g, '-')}-${score}.png`;
-    link.click();
-  };
-
-  const handleCopyText = async () => {
-    const modeText = mode === 'daily' ? `Daily Garden (${getTodayDateKey()})` : 'Classic Garden';
-    const text = `Bloomies · ${modeText}\nScore: ${score.toLocaleString()} | Best Bloom: ${flowerName} | Max Combo: x${maxCombo}`;
+function Card({score,bestStage,maxCombo,mode,arena,dateKey=getTodayDateKey(),onClose}:Props) {
+  const [challenge,setChallenge] = useState(webCards && !score);
+  const [notice,setNotice] = useState('');
+  const [manual,setManual] = useState(false);
+  const label = {classic:'Classic Garden',daily:'Daily Garden',wild:'Wild Garden',records:'Personal records'}[mode];
+  const day = mode==='daily' ? formatReadableDate(dateKey) : '';
+  const game = day ? label+' · '+day : label;
+  const flower = FLOWER_STAGES[bestStage]?.name || 'Seed';
+  const target = score || 1000;
+  const title = challenge ? 'Can you beat '+target.toLocaleString()+'?' : 'My best bloom';
+  const text = 'Bloomies · '+game+'\n'+(challenge ? title :
+    score.toLocaleString()+' points · '+flower+' · '+(arena ? 'Arena '+arena : 'Best combo ×'+maxCombo))+
+    (webCards ? '\n'+site : '');
+  const [images] = useState(()=>[false,true].map(isChallenge=>renderShareCardDataUrl({
+    score:isChallenge?target:score,bestStage,maxCombo,modeLabel:label,dateLabel:day,
+    challenge:isChallenge,arena,website:webCards
+  })));
+  const url = images[Number(challenge)];
+  const filename = 'bloomies-'+mode+'-'+(challenge?'challenge-':'score-')+(challenge?target:score)+'.png';
+  async function copy() {
+    try { await navigator.clipboard.writeText(text); setNotice('Copied!'); }
+    catch { setManual(true); setNotice('Select and copy the text below.'); }
+  }
+  async function share() {
     try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Clipboard blocked in restricted iframe
+      const bytes = Uint8Array.from(atob(url.split(',')[1]), c=>c.charCodeAt(0));
+      const files = [new File([bytes],filename,{type:'image/png'})];
+      if (navigator.canShare?.({files})) await navigator.share({files,text});
+      else await navigator.share({text});
+    } catch(e) {
+      if ((e as Error).name!=='AbortError') setNotice('Sharing is blocked here. Save the image or copy the text.');
     }
-  };
-
-  return (
-    <div
-      className="safe-area-modal fixed inset-0 z-50 flex items-center justify-center bg-[#4A3550]/50 p-4 backdrop-blur-xs"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="share-card-title"
-      onClick={(e) => handleBackdropClick(e, onClose)}
-    >
-      <div className="flex max-h-[90vh] w-full max-w-md flex-col overflow-y-auto rounded-3xl border border-[#4A3550]/12 bg-[#FFF8F2] shadow-xl">
-        <div className="flex items-center justify-between border-b border-[#4A3550]/10 px-5 py-4">
-          <h2 id="share-card-title" className="font-display text-xl font-bold text-[#4A3550]">
-            Share My Best Bloom
-          </h2>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
-            aria-label="Close share card"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="flex flex-col items-center p-5">
-          {dataUrl ? (
-            <img
-              src={dataUrl}
-              alt={`Bloomies score card showing ${flowerName} with ${score} points`}
-              className="w-full max-w-[300px] rounded-2xl border border-[#4A3550]/10 shadow-sm"
-            />
-          ) : (
-            <div className="flex h-[360px] w-[300px] items-center justify-center rounded-2xl bg-white text-sm text-[#4A3550]/60">
-              Generating bloom card...
-            </div>
-          )}
-
-          <div className="mt-5 flex w-full gap-3">
-            <button
-              type="button"
-              onClick={handleDownload}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-[#FF7EB6] px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#ff6aa9] whitespace-nowrap shrink-0"
-            >
-              <Download className="h-4 w-4" />
-              Save Image
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyText}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-[#4A3550]/15 bg-white px-4 py-2.5 text-sm font-bold text-[#4A3550] transition-colors hover:bg-[#FFF1E6] whitespace-nowrap shrink-0"
-            >
-              {copied ? <Check className="h-4 w-4 text-[#439A6C]" /> : <Copy className="h-4 w-4" />}
-              {copied ? 'Copied' : 'Copy Score'}
-            </button>
-          </div>
-        </div>
+  }
+  const btn='rounded-xl min-h-11 px-3 text-sm font-bold bg-white border border-black/10';
+  return <div className="safe-area-modal fixed inset-0 z-[100] flex items-center justify-center bg-[#4A3550]/50 p-3 text-[#4A3550]"
+    id="share-bloomies" role="dialog" aria-modal="true" aria-label="Share Bloomies" onClick={e=>handleBackdropClick(e,onClose)}>
+    <div className="max-h-[94dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-[#fff8f2] p-4 shadow-xl">
+      <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Share Bloomies</h2>
+        <button className={btn} aria-label="Close share card" onClick={onClose}><X size={18}/></button></div>
+      {webCards && <div className="my-3 grid grid-cols-2 gap-2">{['Score card','Challenge'].map((name,i)=>
+        <button key={name} aria-pressed={challenge===!!i} className={btn+' aria-pressed:bg-[#aee9d0]'}
+          onClick={()=>{setChallenge(!!i);setNotice('');setManual(false)}}>{name}</button>)}</div>}
+      <img src={url} alt={text} className="mx-auto my-2 max-h-[50dvh] max-w-full rounded-2xl"/>
+      <div className="grid grid-cols-2 gap-2">
+        {webCards && typeof navigator.share==='function' && <button className={btn+' col-span-2 bg-pink-200'} onClick={share}>Share</button>}
+        <a className={btn+' flex items-center justify-center'} href={url} download={filename}>Save image</a>
+        <button className={btn} onClick={copy}>Copy text</button>
       </div>
+      <p role="status" className="text-center text-sm">{notice}</p>
+      {manual && <textarea readOnly className="w-full" rows={4} value={text} onFocus={e=>e.target.select()}/>}
     </div>
-  );
+  </div>;
 }

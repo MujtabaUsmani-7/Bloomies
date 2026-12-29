@@ -1,3 +1,4 @@
+import { ShareCardModal, webCards } from '../components/ShareCardModal';
 import { GardenScene } from '../components/GardenScene';
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
@@ -58,7 +59,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   window.addEventListener('blur',()=>{gesture=undefined},options);
   window.addEventListener('keydown',e=>{
     const key=e.key.toLowerCase();
-    if(portalAds.busy||getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
+    if(document.getElementById('share-bloomies')||portalAds.busy||getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(import.meta.env.DEV){
       if(e.shiftKey&&['d','v','f','p'].includes(key)){if(!e.repeat)WildRun.debug(run,key);return}
     }
@@ -92,6 +93,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
 }
 
 export function WildGarden({onExit}:{onExit:()=>void}){
+  const [sharing,setSharing]=useState(false);
   const [progress]=useState(loadProgress);
   const [sound,setSound]=useState(progress.soundEnabled);
   function toggleSound(){
@@ -154,7 +156,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
     lastAdRun.current=current;
     void portalAds.showInterstitialAd();
   },[over,playgamaActive,iteration]);
-  return <main className="safe-area-page wild-page">
+  return <><main className="safe-area-page wild-page">
     <GardenScene skin={owned(progress.selectedSkin,progress.unlockedSkins)} />
     {ad&&<AdBreakOverlay preview={ad}/>}
     <section className="wild-layout" inert={blocked}>
@@ -190,6 +192,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           {!over&&!playgamaTouch&&<p style={{opacity:.7,fontSize:12}}>{playgamaActive?'Press P to resume':'Press P or Esc to resume'}</p>}
           {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
           {!over&&s.drops>0&&<RainOffer claimed={s.rainClaimed} grant={()=>game.current?.grantRain()}/>}
+          {webCards&&<button onClick={()=>setSharing(true)}>Share Bloom</button>}
           <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
           {over&&playgamaActive&&portalAds.isRewardedAvailable()&&
             <button disabled={blocked} onClick={bonusReplay}>Watch ad · Replay with 50 Wild coins</button>}
@@ -217,5 +220,8 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           'Clears up to four nearby blooms on impact once armed.' : 'Pulls small blooms toward their twins.'}</p>
       </div>)}
     </aside>
-  </main>;
+  </main>
+    {s&&<ShareCardModal open={sharing} score={s.score} mode="wild" bestStage={game.current?.highest??0}
+      maxCombo={1} arena={s.level} onClose={()=>setSharing(false)}/>}
+  </>;
 }

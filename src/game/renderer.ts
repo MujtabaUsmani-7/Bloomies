@@ -540,6 +540,9 @@ export function renderShareCardDataUrl(params: {
   maxCombo: number;
   modeLabel: string;
   dateLabel: string;
+  challenge?: boolean;
+  website?: boolean;
+  arena?: number;
 }): string {
   const canvas = document.createElement('canvas');
   canvas.width = 800;
@@ -567,7 +570,7 @@ export function renderShareCardDataUrl(params: {
   ctx.fillStyle = '#4A3550';
   ctx.textAlign = 'center';
   ctx.font = '800 44px "Bricolage Grotesque", sans-serif';
-  ctx.fillText('Bloomies', 400, 128);
+  ctx.fillText(params.challenge ? 'Bloomies Challenge' : 'Bloomies', 400, 128);
 
   ctx.fillStyle = '#7A6280';
   ctx.font = '600 22px "Plus Jakarta Sans", sans-serif';
@@ -588,35 +591,46 @@ export function renderShareCardDataUrl(params: {
   // Flower title
   ctx.fillStyle = '#4A3550';
   ctx.font = '700 40px "Bricolage Grotesque", sans-serif';
-  ctx.fillText(stageDef.name, 400, 608);
+  if (params.challenge) {
+    ctx.fillText('Can you beat this score?', 400, 610);
+    ctx.fillStyle='#17674d';
+    ctx.font='800 86px sans-serif';
+    ctx.fillText(params.score.toLocaleString(),400,723,580);
+    ctx.font='600 26px sans-serif';
+    ctx.fillText('Drop flowers. Match twins. Pass the target!',400,798,610);
+  } else {
+    ctx.fillText(stageDef.name, 400, 608);
 
-  ctx.fillStyle = '#7A6280';
-  ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText(`Highest Bloom · ${stageDef.subtitle}`, 400, 646);
+    ctx.fillStyle = '#7A6280';
+    ctx.font = '500 22px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(`Highest Bloom · ${stageDef.subtitle}`, 400, 646);
 
-  // Divider
-  ctx.strokeStyle = 'rgba(74, 53, 80, 0.12)';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(120, 692);
-  ctx.lineTo(680, 692);
-  ctx.stroke();
+    // Divider
+    ctx.strokeStyle = 'rgba(74, 53, 80, 0.12)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(120, 692);
+    ctx.lineTo(680, 692);
+    ctx.stroke();
 
-  // Score & Max Combo
-  ctx.fillStyle = '#7A6280';
-  ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('GARDEN SCORE', 250, 748);
-  ctx.fillText('BEST COMBO', 550, 748);
+    // Score & Max Combo
+    ctx.fillStyle = '#7A6280';
+    ctx.font = '600 20px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText('GARDEN SCORE', 250, 748);
+    ctx.fillText(params.arena ? 'ARENA' : 'BEST COMBO', 550, 748);
 
-  ctx.fillStyle = '#4A3550';
-  ctx.font = '700 54px "JetBrains Mono", monospace';
-  ctx.fillText(params.score.toLocaleString(), 250, 812);
-  ctx.fillText(`x${params.maxCombo}`, 550, 812);
+    ctx.fillStyle = '#4A3550';
+    ctx.font = '700 54px "JetBrains Mono", monospace';
+    ctx.fillText(params.score.toLocaleString(), 250, 812, 280);
+    ctx.fillText(params.arena ? String(params.arena) : `x${params.maxCombo}`, 550, 812);
+  }
 
   // Footer CTA
   ctx.fillStyle = '#7A6280';
   ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Drop, merge, and grow your Golden Lotus', 400, 878);
+  ctx.font='700 28px sans-serif';
+  ctx.fillStyle='#17674d';
+  ctx.fillText(params.website ? 'bloomiesgarden.blogspot.com' : 'Drop, merge, and grow your Golden Lotus', 400, 878);
 
   return canvas.toDataURL('image/png');
 }
