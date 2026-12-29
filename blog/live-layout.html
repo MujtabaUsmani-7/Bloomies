@@ -1,0 +1,540 @@
+<style>
+/* Bloomies Garden &#8212; one shared theme for the game overlay, Play, posts and pages */
+:root{--bg:#fff6ec;--bg2:#fff3e6;--paper:#fffdf9;--paper2:#fffaf1;--ink:#44344b;--muted:#65526c;--plum:#763257;--plum-dark:#572442;--leaf:#2f5b45;--mint:#def3dc;--mint-ink:#234934;--line:#eadfce;--line2:#f0e6d7}
+html{background:#fff6ec!important;-webkit-text-size-adjust:100%}
+body{background:linear-gradient(180deg,var(--bg) 0%,var(--bg2) 100%)!important;color:var(--ink)!important;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif!important}
+body:has(#bloomies-home){overflow:hidden!important}
+a:focus-visible,button:focus-visible,summary:focus-visible,input:focus-visible,[tabindex]:focus-visible{outline:3px solid #763257!important;outline-offset:2px}
+
+/* Hide the generic Contempo chrome (photo background, search header, sidebar, footer credits) */
+.bg-photo-container,.bg-photo-overlay,.centered-top-placeholder,.centered-top-container,aside.sidebar-container,#footer,.post-share-buttons-bottom,.feed-links{display:none!important}
+.skip-navigation{position:absolute!important;left:8px;top:-80px;z-index:120;background:var(--paper);color:var(--plum)!important;padding:10px 14px;border-radius:12px;border:1px solid var(--line);font:700 14px/1.3 system-ui!important;text-decoration:none!important;transition:top .15s}
+.skip-navigation:focus{top:8px}
+
+/* Page column */
+.page,.page_body{background:transparent!important}
+.page_body{margin:0!important;padding:0!important;position:relative;z-index:auto}
+.page_body .centered{display:flex!important;flex-direction:column!important;align-items:stretch!important;max-width:920px!important;width:auto!important;margin:0 auto!important;padding:0 16px 24px!important;box-sizing:border-box!important;min-height:100dvh}
+.page_body .centered>div{flex:1 0 auto;width:100%;min-width:0}
+main#main.centered-bottom{display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important}
+#page_body.main.section{margin:0!important;padding:0!important;position:static!important}
+#Blog1.widget{margin:0!important}
+
+/* Home overlay keeps the same warm shell */
+#bloomies-home{display:flex!important;flex-direction:column;background:var(--bg)!important;height:100dvh!important}
+#bloomies-home>iframe{position:static!important;flex:1;height:0!important;min-height:0;width:100%!important}
+
+/* Unified header / primary navigation */
+#garden-nav{display:flex!important;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;background:var(--paper2);color:#432f48;font:600 14px/1.35 system-ui!important;padding:10px 14px;position:relative;z-index:30;box-sizing:border-box}
+.page_body .centered>#garden-nav{position:sticky!important;top:8px;z-index:35;margin:12px 0 18px;border:1px solid var(--line);border-radius:18px;box-shadow:0 6px 20px rgba(67,47,72,.06);background:rgba(255,250,241,.96);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#bloomies-home #garden-nav{position:static;margin:0;border:0;border-bottom:1px solid var(--line);border-radius:0;box-shadow:none;background:var(--paper2);padding:8px 12px;z-index:2}
+#garden-nav .garden-brand{display:inline-flex;align-items:center;gap:4px;flex:none;color:#34624e!important;text-decoration:none!important;font:700 20px/1.2 Georgia,"Times New Roman",serif!important;letter-spacing:.1px;padding:2px 4px;border-radius:8px}
+#garden-nav .garden-brand strong{font:inherit!important;color:inherit!important}
+#garden-nav .garden-brand:hover{color:#244a3a!important}
+#garden-nav .garden-links{display:flex;align-items:center;justify-content:flex-end;gap:2px 16px;flex-wrap:wrap;min-width:0}
+#garden-nav .garden-links>a:not(.garden-play){display:inline-flex;align-items:center;min-height:36px;color:var(--plum)!important;text-decoration:underline!important;text-decoration-thickness:1px;text-underline-offset:4px;padding:4px 2px;border-radius:6px}
+#garden-nav .garden-links>a:not(.garden-play):hover{color:var(--plum-dark)!important}
+#garden-nav a[aria-current="page"]{color:var(--plum-dark)!important;font-weight:800;text-decoration-thickness:2px}
+#garden-nav .garden-play{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:5px 15px!important;border-radius:999px!important;background:var(--mint)!important;color:var(--mint-ink)!important;border:1px solid #c5e2c0!important;font-weight:700;text-decoration:none!important;line-height:1.2}
+#garden-nav .garden-play:hover{background:#ccecc8!important}
+#garden-nav .garden-play[aria-current="page"]{box-shadow:inset 0 0 0 2px #a9d3a3}
+#garden-nav .garden-more{position:relative}
+#garden-nav summary{cursor:pointer;color:var(--plum);font-weight:700;padding:6px 6px;border-radius:9px;min-height:36px;display:inline-flex;align-items:center;list-style-position:inside}
+#garden-nav summary:hover{color:var(--plum-dark);background:#f5ebdb}
+#garden-nav details>div{position:absolute;right:0;top:calc(100% + 8px);min-width:178px;max-width:min(270px,calc(100vw - 32px));background:var(--paper);border:1px solid var(--line);border-radius:16px;box-shadow:0 12px 30px rgba(67,47,72,.2);padding:8px;display:grid;gap:2px;z-index:60;text-align:left}
+#garden-nav details>div a{display:flex;align-items:center;min-height:38px;padding:6px 10px;border-radius:10px;color:#5d2b4a!important;text-decoration:none!important;font-weight:600}
+#garden-nav details>div a:hover{background:#f7efe2;color:var(--plum-dark)!important}
+#garden-nav .garden-mobile{display:none}
+
+/* Ad slots (one Adsterra banner per placement) */
+.garden-ad{flex:none;position:relative;z-index:2;border-block:1px solid var(--line);background:var(--paper2);text-align:center;font:11px/16px system-ui;color:#59455d;padding:4px 0}
+.garden-ad iframe{display:block!important;position:static!important;width:var(--ad-w,320px)!important;height:var(--ad-h,50px)!important;margin:auto;border:0;max-width:100%}
+.garden-ad[hidden]{display:none!important}
+#bloomies-home .garden-ad{border:0;border-bottom:1px solid var(--line);border-radius:0}
+.post-body .garden-ad{margin:22px auto;border:0;background:transparent;padding:0}
+.post-body .bloomies-embed .garden-ad{max-width:468px;margin:12px auto}
+.post-body .bloomies-ad:empty{display:none!important}
+
+/* Post & page cards */
+.Blog .blog-posts .post-outer-container{background:var(--paper)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:0 12px 30px rgba(67,47,72,.07)!important;padding:clamp(20px,4.5vw,40px)!important;margin:0 0 22px!important;min-height:0!important;position:relative}
+body.item-view .Blog .blog-posts .post-outer-container{padding:clamp(22px,5vw,44px)!important}
+.post-outer{padding:0!important;border:0!important}
+.post{position:relative!important}
+.post-outer .post-title{float:none!important;max-width:none!important;margin:0 0 8px!important;padding:0 46px 0 0!important;font:700 clamp(27px,4.6vw,35px)/1.22 Georgia,"Times New Roman",serif!important;color:#2f5b45!important;letter-spacing:-.1px}
+.post-outer .post-title a{font:inherit!important;color:inherit!important;text-decoration:none!important}
+.post-outer .post-title a:hover{text-decoration:underline!important;text-underline-offset:4px;text-decoration-thickness:1.5px}
+body:not(.item-view) .post-outer .post-title{font-size:clamp(22px,3.4vw,28px)!important}
+.post-share-buttons-top{position:absolute!important;top:-4px;right:-6px;float:none!important;margin:0!important;z-index:3}
+.post-share-buttons-top .sharing-button{display:inline-flex!important;align-items:center;justify-content:center;width:40px;height:40px;border-radius:50%;background:var(--paper2);border:1px solid var(--line);padding:0!important}
+.post-share-buttons-top .sharing-button:hover{background:#f4ead9}
+.post-share-buttons .svg-icon-24{fill:#763257!important;color:#763257!important;width:22px;height:22px}
+.post-share-buttons-top .flat-icon-button{margin:0!important;padding:0!important;display:inline-flex;align-items:center;justify-content:center}
+.post-header,.post-footer{clear:both;color:var(--muted)!important;font:500 13px/1.5 system-ui!important;margin:0 0 2px!important;width:auto!important}
+.post-header .byline,.post-header-line-1{margin:0!important}
+.post-header .timestamp-link,.post-header .timestamp-link:visited{color:var(--muted)!important;text-decoration:none!important}
+.post-header .timestamp-link:hover{text-decoration:underline!important}
+.post-header .byline{margin-right:0!important}
+body.item-view .post-bottom{display:none!important}
+
+/* Article typography */
+.post-body{font:16px/1.75 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif!important;color:var(--ink)!important;margin:18px 0 6px!important;word-wrap:break-word}
+body:not(.item-view) .post-body{font-size:15px!important;line-height:1.65!important;margin:10px 0 4px!important}
+.post-body p{margin:0 0 1.05em}
+.post-body h2{font:700 clamp(21px,3vw,25px)/1.28 Georgia,"Times New Roman",serif!important;color:#33604a!important;margin:1.7em 0 .55em!important;padding:0 0 .3em!important;border-bottom:1px solid #e6efe5}
+.post-body h3{font:700 19px/1.35 Georgia,"Times New Roman",serif!important;color:#3c6853!important;margin:1.4em 0 .45em!important}
+.post-body h2:first-child,.post-body h3:first-child{margin-top:0!important}
+.post-body a{color:var(--plum)!important;text-decoration:underline!important;text-underline-offset:3px;text-decoration-thickness:1px}
+.post-body a:hover{color:#4d1f38!important}
+.post-body strong,.post-body b{color:#2f5142!important;font-weight:700}
+.post-body ul,.post-body ol{margin:0 0 1.1em;padding-left:1.45em}
+.post-body li{margin:.28em 0}
+.post-body li::marker{color:var(--plum);font-weight:700}
+.post-body blockquote{margin:1.2em 0;padding:12px 18px;background:#f4faf1;border-left:4px solid #b8d8bf;border-radius:0 14px 14px 0;color:#3d5648}
+.post-body hr{border:0;border-top:1px solid var(--line);margin:1.6em 0}
+.post-body table{border-collapse:collapse!important;width:100%!important;font-size:15px!important;line-height:1.55!important;margin:0 0 1.2em!important;display:table!important}
+.post-body th,.post-body td{padding:9px 11px!important;border:1px solid #d9e5da!important;text-align:left!important;vertical-align:top}
+.post-body th{background:#edf6ea!important;color:#2f5b45!important;font-weight:700}
+.post-body tbody tr:nth-child(even){background:#f6fbf3!important}
+.post-body .snippet-thumbnail{display:none}
+.post-body .bloomies-ad:empty{display:none!important}
+.post-body .bloomies-btn{color:#4a3550!important;text-decoration:none!important}
+.post-body .bloomies-note{color:#6b5a70!important}
+
+/* Listing cards (archive / search / label) */
+body:not(.item-view) .post-bottom{display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-top:8px!important;clear:both}
+body:not(.item-view) .post-footer{flex:1 1 auto;margin:0!important;width:auto!important}
+body:not(.item-view) .post-comment-link .comment-link{display:inline-flex;align-items:center;gap:6px;color:var(--muted)!important;text-decoration:none!important;font:600 13px/1.2 system-ui!important}
+body:not(.item-view) .post-comment-link .comment-link svg{width:18px;height:18px;fill:#6c5873!important}
+body:not(.item-view) .jump-link{float:none!important;margin:0!important}
+body:not(.item-view) .jump-link a,body:not(.item-view) .jump-link a:visited{display:inline-flex!important;align-items:center;min-height:38px;padding:7px 16px!important;border-radius:999px!important;background:var(--mint)!important;color:var(--mint-ink)!important;border:1px solid #c5e2c0!important;font:700 13px/1.2 system-ui!important;text-decoration:none!important;text-transform:none!important;letter-spacing:0!important}
+body:not(.item-view) .jump-link a:hover{background:#ccecc8!important}
+.main-heading{position:static!important;clip:auto!important;width:auto!important;height:auto!important;overflow:visible!important;white-space:normal!important;font:700 clamp(26px,4vw,34px)/1.2 Georgia,"Times New Roman",serif!important;color:#2f5b45!important;margin:14px 0 10px!important;padding:0!important;text-align:left!important}
+.post-filter-message{box-sizing:border-box!important;max-width:100%!important;display:flex!important;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--paper2)!important;border:1px solid var(--line);border-radius:16px;padding:10px 16px!important;margin:0 0 18px!important;color:var(--muted)!important;font:600 14px/1.5 system-ui!important}
+.post-filter-message>div{display:block!important;padding:0!important}
+.post-filter-message>div:last-child{text-align:right}
+.post-filter-message .flat-button,.post-filter-message a{display:inline-flex!important;align-items:center;min-height:36px;padding:5px 14px!important;border-radius:999px!important;background:var(--mint)!important;color:var(--mint-ink)!important;font:700 13px/1.2 system-ui!important;text-decoration:none!important;text-transform:none!important;letter-spacing:0!important;border:1px solid #c5e2c0!important}
+.post-filter-message .search-label,.post-filter-message .search-query{color:var(--plum)!important}
+.blog-pager{margin:6px 0 22px!important;text-align:center;clear:both}
+.blog-pager a,.blog-pager a:visited{display:inline-flex!important;align-items:center;min-height:40px;padding:8px 18px!important;border-radius:999px!important;background:var(--paper2)!important;border:1px solid var(--line)!important;color:var(--plum)!important;font:700 14px/1.2 system-ui!important;text-decoration:none!important;text-transform:none!important;letter-spacing:0!important}
+
+/* Comments */
+#comments{border-top:1px solid var(--line)!important;margin-top:24px!important;padding:18px 0 0!important;background:transparent!important}
+#comments>.title,#comments .title{font:700 20px/1.3 Georgia,"Times New Roman",serif!important;color:#33604a!important;margin:0 0 8px!important;padding:0!important;border:0!important;position:static!important;width:auto!important;height:auto!important;clip:auto!important;overflow:visible!important;white-space:normal!important}
+#comments .comment-form h4,#comments #comment-post-message{font:700 16px/1.4 Georgia,"Times New Roman",serif!important;color:#3c6853!important;margin:10px 0 4px!important;padding:0!important;position:static!important;clip:auto!important;width:auto!important;height:auto!important;overflow:visible!important;white-space:normal!important}
+#comments iframe{width:100%!important;max-width:100%!important;border:0!important;border-radius:14px;background:var(--paper2)}
+
+/* "More from the garden" related posts */
+#PopularPosts1{background:var(--paper)!important;border:1px solid var(--line)!important;border-radius:24px!important;box-shadow:0 10px 26px rgba(67,47,72,.06)!important;padding:clamp(20px,4vw,32px)!important;margin:0 0 22px!important}
+#PopularPosts1>.title{font:700 clamp(21px,3vw,25px)/1.3 Georgia,"Times New Roman",serif!important;color:#2f5b45!important;margin:0 0 16px!important;padding:0!important;line-height:1.3!important}
+#PopularPosts1 .widget-content>div{display:grid!important;gap:12px}
+#PopularPosts1 article.post{background:var(--paper2);border:1px solid var(--line2);border-radius:16px;padding:14px 16px!important;margin:0!important}
+#PopularPosts1 .post-title{float:none!important;max-width:none!important;margin:0 0 3px!important;padding:0!important;font:700 18px/1.35 Georgia,"Times New Roman",serif!important;color:#33604a!important}
+#PopularPosts1 .post-title a{color:#33604a!important;text-decoration:none!important;font:inherit!important}
+#PopularPosts1 .post-title a:hover{text-decoration:underline!important;text-underline-offset:3px}
+#PopularPosts1 .post-header{margin:0 0 6px!important;font-size:12px!important}
+#PopularPosts1 .item-content{font:14px/1.6 system-ui!important;color:#56445d!important}
+#PopularPosts1 .snippet-container{max-height:none!important;overflow:visible!important}
+#PopularPosts1 .snippet-item{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+#PopularPosts1 .snippet-fade{display:none!important}
+#PopularPosts1 .jump-link{float:none!important;margin-top:8px}
+#PopularPosts1 .jump-link a{display:inline-flex!important;align-items:center;min-height:34px;padding:5px 12px!important;border-radius:999px!important;background:#fff!important;border:1px solid var(--line)!important;color:var(--plum)!important;font:700 12px/1.2 system-ui!important;text-decoration:none!important;text-transform:none!important;letter-spacing:0!important}
+
+/* Site footer */
+#garden-footer{margin-top:32px;padding:20px 16px 28px;border-top:1px solid var(--line);color:var(--muted)!important;font:14px/1.6 system-ui!important;text-align:center}
+#garden-footer p{margin:0 0 8px}
+#garden-footer .garden-footer-brand strong{font:700 18px/1.2 Georgia,"Times New Roman",serif;color:#2f5b45}
+#garden-footer .garden-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 16px;margin:10px 0 12px}
+#garden-footer .garden-footer-links a{display:inline-flex;align-items:center;min-height:34px;color:var(--plum)!important;text-decoration:underline;text-underline-offset:3px;font-weight:600}
+.garden-footer-copy{font-size:12px!important;color:#6c5873!important;margin:0!important}
+
+/* Small screens */
+@media (max-width:620px){
+  .page_body .centered{padding:0 12px 20px!important}
+  .page_body .centered>#garden-nav{top:6px;margin:8px 0 14px;padding:8px 10px;border-radius:16px}
+  #garden-nav{gap:6px 8px;padding:8px 10px}
+  #garden-nav .garden-brand{font-size:18px}
+  #garden-nav .garden-links{gap:2px 10px}
+  #garden-nav .garden-links>a.garden-wide{display:none!important}
+  #garden-nav .garden-mobile{display:flex!important}
+  #garden-nav .garden-links>a:not(.garden-play){min-height:34px}
+  #garden-nav .garden-play{padding:5px 12px!important}
+  .post-outer .post-title{padding-right:42px!important}
+  .post-share-buttons-top{top:-2px;right:-4px}
+  .post-body table{font-size:14px!important}
+  .post-body th,.post-body td{padding:6px 7px!important}
+  #comments iframe{min-height:66px}
+}
+@media (prefers-reduced-motion:reduce){.skip-navigation{transition:none}}
+#bloomies-home{overflow-y:auto;overscroll-behavior:contain}
+#garden-stage{display:flex;flex:0 0 100%;flex-direction:column;min-height:0}
+#garden-stage>iframe{flex:1;min-height:0;height:0!important;width:100%!important}
+#garden-library{flex:none;box-sizing:border-box;width:100%;padding:36px max(20px,calc((100% - 840px)/2)) 54px;background:#f0f7ed;color:#493550;font:16px/1.6 system-ui}
+#garden-library h1,#garden-library h2{color:#28543e;line-height:1.2;margin:0 0 12px;font:bold clamp(26px,4vw,38px)/1.2 Georgia,serif}
+#garden-library h2{margin-top:26px;font-size:23px}
+#garden-library nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:10px;margin:16px 0 25px}
+#garden-library a{color:#28543e!important;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+#garden-library nav a{background:#fffaf4;padding:15px;border-radius:14px;border:1px solid #d4e3cf}
+#garden-library nav a:hover{background:#fff0cf}
+</style>
+<script>
+(function(){
+const origin='https://bloomies.mustacreations.workers.dev';
+const NAV={
+  play:'/p/play-bloomies_0576966449.html',
+  guide:'/2026/12/how-to-play-bloomies-calm-guide-to.html',
+  flowers:'/2026/12/the-bloomies-flower-guide-all-11-stages.html',
+  tips:'/2026/12/7-bloomies-tips-that-actually-raise.html',
+  privacy:'/p/privacy-policy.html',
+  posts:'/2026/',
+  about:'/p/about.html',
+  contact:'/p/contact.html'
+};
+const PAGE_META={
+  '/':{title:'Bloomies Garden \u2014 Free Flower Merge Game',desc:'Play Bloomies Garden free online. Merge flowers from Seed to Golden Lotus in Classic, Daily or Wild Garden. Explore all 11 stages and read the game guides.'},
+  '/p/play-bloomies_0576966449.html':{title:'Play Bloomies \u2013 Free Flower Merge Puzzle | Bloomies Garden',desc:'Play Bloomies free in your browser: a cozy drop-and-merge flower puzzle. Match blooms, use Rain, Bee and Sunshine power-ups, and grow the Golden Lotus in Classic or Daily Garden.'},
+  '/p/about.html':{title:'About Bloomies & Musta Creations | Bloomies Garden',desc:'Meet Bloomies Garden: a cozy browser flower-merge puzzle by Musta Creations, how it plays, and why this blog exists.'},
+  '/p/contact.html':{title:'Contact Musta Creations | Bloomies Garden',desc:'Contact Musta Creations about Bloomies. Report a bug, suggest a new flower or ask a question by comment or email.'},
+  '/p/privacy-policy.html':{title:'Privacy Policy | Bloomies Garden',desc:'How Bloomies handles local game progress, public leaderboard scores, Adsterra ads, cookies, hosting data and comments.'},
+  '/2026/':{title:'Bloomies Posts: Guides, Tips & Daily Challenge | Bloomies Garden',desc:'All Bloomies Garden articles: how to play, the full flower guide for all 11 stages, tips that raise your score and why the Daily Challenge is great practice.'},
+  '/2026/12/how-to-play-bloomies-calm-guide-to.html':{desc:'New to Bloomies? Learn the basics, how the 11 flowers merge, the 1.5-second overflow rule, controls, power-ups and the difference between Classic and Daily Garden.'},
+  '/2026/12/the-bloomies-flower-guide-all-11-stages.html':{desc:'A tour of all 11 Bloomies flower stages, from Seed and Sprout to Rose, Sunflower, Lotus and the legendary Golden Lotus, with what each stage means for your pile.'},
+  '/2026/12/7-bloomies-tips-that-actually-raise.html':{desc:'Seven practical Bloomies tips to raise your score: keep the middle low, merge before dropping, protect high blooms, use the overflow grace period and match power-ups to the moment.'},
+  '/2026/12/why-daily-challenge-is-best-way-to.html':{desc:'Why Bloomies\u2019 Daily Challenge is the best practice: one shared seed per day, a fair leaderboard, and short daily streaks that improve your pile faster.'}
+};
+
+// Adsterra display-banner units: one placement = one Adsterra ad unit.
+// Create a separate banner unit in Adsterra for each placement and paste its
+// key below (an empty key keeps that placement switched off). w/h must match
+// the unit's size; base is the script URL prefix before the key.
+const UNITS={
+  gameTop:{key:'c660d0c2a6d019532b7f6dffe05d7a0b',w:320,h:50,base:'https://bauval.org/22/'},
+  gameBottom:{key:'1ed48551d5877c11e45092d017500186',w:468,h:60,base:'https://bauval.org/22/'},
+  postMid:{key:'f10d2a6946d8481110d3233c39c37476',w:300,h:250,base:'https://bauval.org/22/'},
+  postEnd:{key:'6ad7f3d15ee8915276d4fdac9acc23e9',w:160,h:300,base:'https://bauval.org/22/'},
+};
+
+function makeSlot(name,id){
+  const el=document.createElement('div');
+  el.className='garden-ad';
+  if(id)el.id=id;
+  el.setAttribute('aria-label','Advertisement');
+  el.hidden=true;
+  const u=UNITS[name];
+  return {name,el,unit:u&&u.key?u:null,attempted:false,visible:false,ready:true,obs:null,timer:null,io:null};
+}
+
+// Sequential one-banner-at-a-time loading for the slots on this page.
+function createAds(slots){
+  let loading=false,timer=null;
+  function eligible(s){
+    return s.unit&&s.ready&&s.visible&&!s.attempted&&innerWidth>=320&&!s.el.querySelector('iframe');
+  }
+  function clear(s){
+    if(s.obs){s.obs.disconnect();s.obs=null}
+    clearTimeout(s.timer);s.timer=null;
+    s.el.replaceChildren();s.el.hidden=true;
+  }
+  function fitFrame(s){
+    const u=s.unit,frame=s.el.querySelector('iframe');
+    if(!u||!frame)return;
+    const avail=s.el.clientWidth||innerWidth;
+    const scale=Math.min(1,avail/u.w);
+    if(scale<0.999){
+      frame.style.setProperty('zoom',String(scale),'important');
+      frame.style.setProperty('max-width','none','important');
+    }else{
+      frame.style.removeProperty('zoom');
+      frame.style.removeProperty('max-width');
+    }
+  }
+  function load(s){
+    const u=s.unit,el=s.el;
+    el.style.setProperty('--ad-w',u.w+'px');
+    el.style.setProperty('--ad-h',u.h+'px');
+    el.hidden=false;el.textContent='Advertisement';
+    window.atOptions={key:u.key,format:'iframe',height:u.h,width:u.w,params:{}};
+    const tag=document.createElement('script');
+    tag.dataset.cfasync='false';
+    tag.src=(u.base||'https://bauval.org/22/')+u.key;
+    tag.onerror=()=>clear(s);
+    s.obs=new MutationObserver(()=>{
+      const frame=el.querySelector('iframe');
+      if(!frame)return;
+      frame.title='Advertisement';
+      el.hidden=innerWidth<320;fitFrame(s);s.obs.disconnect();clearTimeout(s.timer);s.timer=null;
+    });
+    s.obs.observe(el,{childList:true,subtree:true});
+    s.timer=setTimeout(()=>clear(s),10000);
+    el.append(tag);
+  }
+  function pump(){
+    if(loading)return;
+    const s=slots.find(eligible);
+    if(!s)return;
+    loading=true;s.attempted=true;load(s);
+    // Small gap between placements so window.atOptions never races.
+    timer=setTimeout(()=>{loading=false;pump()},600);
+  }
+  const api={
+    roundStarted(){for(const s of slots)s.ready=true;pump()},
+    onResize(){for(const s of slots){if(s.el.querySelector('iframe')){s.el.hidden=innerWidth<320;fitFrame(s)}}pump()},
+    watch(s,anchor){
+      if(!('IntersectionObserver' in window)){s.visible=true;return}
+      s.io=new IntersectionObserver(es=>{
+        for(const e of es){if(e.isIntersecting&&!s.visible){s.visible=true;s.io.disconnect();s.io=null;pump()}}
+      },{rootMargin:'300px 0px'});
+      s.io.observe(anchor||s.el);
+    },
+    pump
+  };
+  return api;
+}
+
+function makeNav(){
+  const nav=document.createElement('nav');
+  nav.id='garden-nav';
+  nav.setAttribute('aria-label','Primary');
+  const brand=document.createElement('a');
+  brand.className='garden-brand';brand.href='/';brand.setAttribute('href','/');
+  brand.setAttribute('aria-label','Bloomies Garden home');
+  const mark=document.createElement('strong');
+  mark.textContent='\u273F Bloomies Garden';
+  brand.append(mark);
+  const links=document.createElement('div');
+  links.className='garden-links';
+  const addLink=(parent,label,href,cls)=>{
+    const a=document.createElement('a');
+    a.href=href;a.setAttribute('href',href);a.textContent=label;
+    if(cls)a.className=cls;
+    parent.append(a);
+    return a;
+  };
+  addLink(links,location.pathname==='/'?'Guides':'Play',location.pathname==='/'?'#garden-library':'/','garden-play');
+  addLink(links,'Guide',NAV.guide,'garden-wide');
+  addLink(links,'Flowers',NAV.flowers,'garden-wide');
+  addLink(links,'Tips',NAV.tips,'garden-wide');
+  addLink(links,'Privacy',NAV.privacy,'garden-wide');
+  const menu=document.createElement('details');
+  menu.className='garden-more';
+  const summary=document.createElement('summary');
+  summary.textContent='More';
+  const panel=document.createElement('div');
+  panel.className='garden-menu';
+  addLink(panel,'Guide',NAV.guide,'garden-mobile');
+  addLink(panel,'Flowers',NAV.flowers,'garden-mobile');
+  addLink(panel,'Tips',NAV.tips,'garden-mobile');
+  addLink(panel,'Privacy',NAV.privacy,'garden-mobile');
+  addLink(panel,'Posts',NAV.posts);
+  addLink(panel,'About',NAV.about);
+  addLink(panel,'Contact',NAV.contact);
+  menu.append(summary,panel);
+  links.append(menu);
+  nav.append(brand,links);
+  try{
+    const path=location.pathname;
+    for(const a of nav.querySelectorAll('a')){
+      const href=a.getAttribute('href');
+      if(href&&href===path)a.setAttribute('aria-current','page');
+    }
+    if(path==='/'&&brand.setAttribute)brand.setAttribute('aria-current','page');
+  }catch(e){}
+  document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false});
+  window.addEventListener('blur',()=>{menu.open=false});
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open)menu.open=false});
+  return nav;
+}
+
+function setupGame(game){
+  if(document.getElementById('garden-nav'))return;
+  const home=document.getElementById('bloomies-home');
+  const host=game.parentElement;
+  const nav=makeNav();
+  const top=makeSlot('gameTop','garden-slot');
+  top.ready=false;top.visible=true;
+  const slots=[top];
+  let bottom=null,anchor=null;
+  if(!home){
+    anchor=host.parentElement?host.parentElement.querySelector('.bloomies-actions'):null;
+    bottom=makeSlot('gameBottom','garden-slot-bottom');
+    slots.push(bottom);
+  }
+  const ads=createAds(slots);
+
+  if(home){
+    const stage=document.createElement('div');
+    stage.id='garden-stage';
+    host.insertBefore(stage,game);
+    stage.append(nav,top.el,game);
+    game.title='Play Bloomies Garden - free flower merge game';
+    const library=document.createElement('section');
+    library.id='garden-library';
+    library.innerHTML=`
+      <h1>Bloomies Garden</h1>
+      <p>Bloomies Garden (BloomiesGarden) is a free flower merge game by Musta Creations. Drop a seed into the pot and touch two matching blooms together to grow the next flower. Can you grow the Golden Lotus before the pot fills up?</p>
+      <h2>Choose a garden</h2>
+      <p>Start in <strong>Classic Garden</strong> to learn the 11 stages. Keep your largest flower near one side and leave room beside it for its twin. Check the next drop before filling a gap.</p>
+      <p>In <strong>Daily Garden</strong>, everyone gets the same sequence for the day. Compare scores with a friend or compete in the weekly cup. Try <strong>Wild Garden</strong> for special cards and hybrid flowers.</p>
+      <h2>Bloomies game guides</h2>
+      <nav aria-label="Bloomies game guides">
+        <a href="${NAV.guide}">How to play Bloomies</a>
+        <a href="${NAV.flowers}">All 11 flower stages</a>
+        <a href="${NAV.tips}">7 ways to raise your score</a>
+        <a href="/2026/12/why-daily-challenge-is-best-way-to.html">Daily Challenge strategy</a>
+        <a href="/2026/12/bloomies-wild-garden-guide-all-3-hybrid.html">Wild Garden hybrids</a>
+        <a href="/2026/12/bloomies-power-up-guide-when-to-use.html">Rain, Bee and Sunshine</a>
+      </nav>
+      <a href="#garden-stage">Back to the game</a> &middot; <a href="/p/about.html">About Musta Creations</a>`;
+    host.append(library);
+    const schema=document.createElement('script');
+    schema.type='application/ld+json';
+    const url='https://bloomiesgarden.blogspot.com/';
+    schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':[
+      {'@type':'WebSite',name:'Bloomies Garden',alternateName:['BloomiesGarden','Bloomies'],url},
+      {'@type':'VideoGame',name:'Bloomies',alternateName:['Bloomies Garden','BloomiesGarden'],url,
+       publisher:{'@type':'Organization',name:'Musta Creations'},description:PAGE_META['/'].desc,
+       gamePlatform:'Web browser',genre:'Puzzle',isAccessibleForFree:true,image:origin+'/og-image.jpg'}
+    ]});
+    document.head.append(schema);
+    if(location.hash==='#garden-library')library.scrollIntoView();
+  }else{
+    const centered=document.querySelector('.page_body .centered')||document.querySelector('.centered');
+    if(centered&&centered.insertBefore){centered.insertBefore(nav,centered.firstElementChild||null);host.before(top.el)}
+    else{host.before(nav,top.el)}
+    if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(bottom.el,anchor.nextSibling);
+    else if(host.parentNode)host.parentNode.insertBefore(bottom.el,host.nextSibling);
+    ads.watch(bottom,anchor||host);
+  }
+  window.addEventListener('resize',ads.onResize);
+  window.addEventListener('message',e=>{
+    if(e.origin!==origin||e.source!==game.contentWindow||e.data?.type!=='bloomies:round'||!['start','replay'].includes(e.data.phase))return;
+    ads.roundStarted();
+  });
+  ads.pump();
+}
+
+function setupPost(body){
+  const mid=makeSlot('postMid','garden-ad-mid');
+  const heads=body.querySelectorAll('h2');
+  const anchor=heads.length>1?heads[1]:null;
+  if(anchor)anchor.parentNode.insertBefore(mid.el,anchor);else body.appendChild(mid.el);
+  const end=makeSlot('postEnd','garden-ad-end');
+  body.appendChild(end.el);
+  const slots=[mid,end];
+  const ads=createAds(slots);
+  ads.watch(mid,mid.el.previousElementSibling||body);
+  ads.watch(end,end.el.previousElementSibling||body);
+  window.addEventListener('resize',ads.onResize);
+  ads.pump();
+}
+
+function isPostPath(){
+  return /\/\d{4}\/\d{2}\/[^/]+\.html$/.test(location.pathname);
+}
+
+function setupMeta(){
+  const meta=PAGE_META[location.pathname]||null;
+  const ogDesc=document.querySelector('meta[property="og:description"]');
+  const desc=(meta&&meta.desc)||(ogDesc&&ogDesc.content)||'';
+  let md=document.querySelector('meta[name="description"]');
+  if(!md&&desc){md=document.createElement('meta');md.setAttribute('name','description');document.head.appendChild(md)}
+  if(md&&desc)md.setAttribute('content',desc);
+  if(ogDesc&&desc)ogDesc.setAttribute('content',desc);
+  if(meta&&meta.title){document.title=meta.title;const ogt=document.querySelector('meta[property="og:title"]');if(ogt)ogt.setAttribute('content',meta.title)}
+  const addMeta=(attr,name,content)=>{
+    if(!content||document.querySelector('meta['+attr+'="'+name+'"]'))return;
+    const m=document.createElement('meta');m.setAttribute(attr,name);m.setAttribute('content',content);document.head.appendChild(m);
+  };
+  const isArticle=isPostPath();
+  addMeta('property','og:site_name','Bloomies Garden');
+  addMeta('property','og:type',isArticle?'article':'website');
+  addMeta('name','twitter:card','summary');
+  addMeta('name','twitter:title',document.title);
+  addMeta('name','twitter:description',desc);
+  const tc=document.querySelector('meta[name="theme-color"]');if(tc)tc.setAttribute('content','#fff6ec');
+  const ms=document.querySelector('meta[name="msapplication-navbutton-color"]');if(ms)ms.setAttribute('content','#fff6ec');
+  const iconHref="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%23FF7EB6'/%3E%3Ccircle cx='32' cy='32' r='13' fill='%23FFD93D'/%3E%3C/svg%3E";
+  let icon=document.querySelector('link[rel~="icon"]');
+  if(!icon){icon=document.createElement('link');icon.setAttribute('rel','icon');document.head.appendChild(icon)}
+  icon.setAttribute('href',iconHref);icon.setAttribute('type','image/svg+xml');
+}
+
+function labelFrames(){
+  if(!document.querySelectorAll)return;
+  for(const f of document.querySelectorAll('iframe:not([title]),iframe[title=""]')){
+    let t='Embedded content';
+    const src=String(f.getAttribute('src')||f.src||'');
+    if(f.id==='comment-editor'||src.indexOf('comment/frame')>=0)t='Comments';
+    else if(String(f.id||'').indexOf('aswift_')===0||/doubleclick|googleads|googlesyndication|adsterra|bauval/i.test(src))t='Advertisement';
+    else if(f.closest&&f.closest('.garden-ad'))t='Advertisement';
+    f.setAttribute('title',t);
+  }
+}
+
+function retag(el,tag){
+  if(!el||el.tagName===tag||!el.parentNode)return el;
+  const n=document.createElement(tag);
+  for(const a of el.attributes)n.setAttribute(a.name,a.value);
+  while(el.firstChild)n.appendChild(el.firstChild);
+  el.parentNode.replaceChild(n,el);
+  return n;
+}
+
+function setupTheme(){
+  if(!document.querySelectorAll||!document.body)return;
+  try{setupMeta()}catch(e){}
+  labelFrames();
+  if(window.MutationObserver){
+    try{new MutationObserver(labelFrames).observe(document.body,{childList:true,subtree:true})}catch(e){}
+  }
+  const body=document.body;
+  const isHome=!!document.getElementById('bloomies-home');
+  const isItem=body.classList.contains('item-view');
+  document.querySelectorAll('.bloomies-home-links').forEach(el=>el.remove());
+  const centered=document.querySelector('.page_body .centered')||document.querySelector('.centered');
+  if(!isHome&&centered){
+    if(!document.getElementById('garden-nav')){
+      const nav=makeNav();
+      centered.insertBefore(nav,centered.firstElementChild||null);
+    }
+    if(!document.getElementById('garden-footer')){
+      const footer=document.createElement('footer');
+      footer.id='garden-footer';
+      footer.innerHTML='<p class="garden-footer-brand"><strong>&#10047; Bloomies Garden</strong> &mdash; a cozy flower merge puzzle by Musta Creations.</p>'+
+        '<nav class="garden-footer-links" aria-label="Footer"><a href="'+NAV.play+'">Play Bloomies</a><a href="'+NAV.guide+'">How to Play</a><a href="'+NAV.flowers+'">Flower Guide</a><a href="'+NAV.tips+'">Tips</a><a href="'+NAV.posts+'">All Posts</a><a href="'+NAV.about+'">About</a><a href="'+NAV.contact+'">Contact</a><a href="'+NAV.privacy+'">Privacy</a><a href="https://mujtabausmani-7.itch.io/bloomies" rel="noopener">itch.io</a></nav>'+
+        '<p class="garden-footer-copy">&copy; '+new Date().getFullYear()+' Bloomies Garden</p>';
+      centered.appendChild(footer);
+    }
+  }
+  if(isItem){
+    retag(document.querySelector('.post-outer .post-title'),'H1');
+    document.querySelectorAll('#comments > .title,#comments .title').forEach(el=>retag(el,'H2'));
+    retag(document.querySelector('#comment-post-message'),'H3');
+    const popTitle=document.querySelector('#PopularPosts1 > .title');
+    if(popTitle){if(/popular posts/i.test(popTitle.textContent))popTitle.textContent='More from the garden';retag(popTitle,'H2')}
+  }else{
+    retag(document.querySelector('.main-heading'),'H1');
+    document.querySelectorAll('.blog-posts .post-title,#FeaturedPost1 .post-title').forEach(el=>retag(el,'H2'));
+  }
+  // Clean generic "Read more" links (better screen-reader labels and SEO).
+  document.querySelectorAll('.jump-link a').forEach(a=>{
+    if(!/^read more$/i.test((a.textContent||'').trim()))return;
+    a.textContent='Read article';
+    const article=a.closest? a.closest('article'):null;
+    const title=article&&article.querySelector('.post-title');
+    if(title&&a.setAttribute)a.setAttribute('aria-label','Read article: '+title.textContent.replace(/\s+/g,' ').trim());
+  });
+  document.querySelectorAll('a.snippet-fade').forEach(a=>a.remove());
+}
+
+function setup(){
+  const game=document.querySelector('iframe[src="'+origin+'/"]');
+  if(game){setupGame(game);return}
+  if(!/^\/\d{4}\/\d{2}\//.test(location.pathname))return;
+  const body=document.querySelector('.post-body');
+  if(body&&body.parentNode)setupPost(body);
+}
+
+function init(){setup();setupTheme()}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+})();
+</script>
