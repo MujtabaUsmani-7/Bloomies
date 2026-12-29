@@ -485,3 +485,21 @@ export async function submitGlobalScore(
   }
   return result;
 }
+
+
+// A player can place once per Daily Garden date. The top 25 from each day
+// suffice for the top 25 performances across the whole competition.
+export function weeklyBoard(days:string[], boards:LeaderboardBoard[]):LeaderboardBoard {
+  const entries=boards.flatMap((board,i)=>
+    (board.source==='local' ? board.entries.slice(0,1) : board.entries)
+      .map(entry=>({...entry, date:days[i], id:days[i]+'_'+entry.id})))
+    .sort(byScoreDesc).slice(0,MAX_LEADERBOARD_ENTRIES)
+    .map((entry,i)=>({...entry,rank:i+1}));
+  return {
+    mode:'daily',date:days[0],entries,
+    playerRank:entries.find(e=>e.isPlayer)?.rank,
+    playerBest:Math.max(0,...boards.map(b=>b.playerBest||b.entries.find(e=>e.isPlayer)?.score||0)),
+    source:boards.some(b=>b.source==='local')?'local':boards.some(b=>b.source==='cache')?'cache':'global',
+    updatedAt:Math.min(...boards.map(b=>b.updatedAt))
+  };
+}

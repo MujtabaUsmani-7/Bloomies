@@ -217,6 +217,18 @@ export const POT_SKINS: PotSkinDef[] = [
     backdropTop: '#FFE9E1',
     backdropBottom: '#D4EFE3',
   },
+  {
+    id:'orchid', name:'Moonlit Orchid', cost:75,
+    description:'Gilded stars over lavender hills.',
+    potColor:'#9460bc', potRimColor:'#e4bbfc', potShadowColor:'#684191',
+    interiorBg:'rgba(255,246,255,0.90)', backdropTop:'#eadbff', backdropBottom:'#ffdfec',
+  },
+  {
+    id:'lagoon', name:'Pearl Lagoon', cost:75,
+    description:'Pearl bubbles on sea-green ceramic.',
+    potColor:'#29a69d', potRimColor:'#94e3d5', potShadowColor:'#176c72',
+    interiorBg:'rgba(242,255,252,0.9)', backdropTop:'#d6f7ff', backdropBottom:'#acebd9',
+  },
 ];
 
 export const POWER_UP_META = {

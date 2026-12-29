@@ -3,6 +3,8 @@ import type { PotSkinId, PotSkinDef } from '../game/types';
 
 // The scenery scales separately from the board. Keep the middle quiet for the HUD.
 const palettes = {
+  orchid:['#fff3db','#dbb7e8','#b291d7','#9975b8','#634875','#ffeb99'],
+  lagoon:['#fffdeb','#a5e6ed','#8acbcb','#49adac','#246571','#ffffff'],
   terracotta: ['#fff1cc','#f6c092','#afd6ac','#79b69b','#3c927b','#ff9678'],
   glass: ['#f7feff','#96ced6','#a5dcdc','#6dbac4','#468f9f','#e8fbff'],
   golden: ['#fff9cf','#f3b365','#ebba84','#d39275','#ae6060','#fff3a3'],
@@ -63,7 +65,9 @@ export function PotPreview({skin}:{skin:PotSkinDef}){
     <path d={glass?'M21 27V33Q6 41 16 59Q36 64 56 59Q66 41 51 33V27Z':gold?'M16 27Q31 35 18 46Q12 53 23 60H49Q60 53 54 46Q41 35 56 27Z':box?'M10 27H62L59 59H13Z':'M13 27H59L52 60H20Z'} fill={skin.potColor} stroke={skin.potShadowColor} strokeWidth="2"/>
     <rect x={glass?18:9} y="23" width={glass?36:54} height="9" rx="4" fill={skin.potRimColor} stroke={skin.potShadowColor} strokeWidth="2"/>
     <path d="M23 27H47" stroke="#ffffff99" strokeWidth="3" strokeLinecap="round"/>
-    {glass?<path d="M24 38Q18 43 21 52M46 38L50 42" stroke="white" strokeWidth="4" strokeLinecap="round" fill="none"/>:
+    {skin.id==='orchid'?<path fill="#ffe6a1" d="M36 34L39 43L49 46L39 49L36 58L33 49L23 46L33 43Z"/>:
+      skin.id==='lagoon'?<g fill="#e4fffe"><circle cx="30" cy="48" r="5"/><circle cx="41" cy="41" r="4"/><circle cx="43" cy="52" r="2"/></g>:
+      glass?<path d="M24 38Q18 43 21 52M46 38L50 42" stroke="white" strokeWidth="4" strokeLinecap="round" fill="none"/>:
       <path d={gold?'M36 54Q22 54 22 42Q30 42 33 47Q30 41 36 36Q42 41 39 47Q42 42 50 42Q50 54 36 54':box?'M19 40H53V44H19ZM19 49H53V53H19Z':'M22 46L29 39L36 46L43 39L50 46L43 53L36 46L29 53Z'} fill="#fff7d5"/>}
   </svg>;
 }

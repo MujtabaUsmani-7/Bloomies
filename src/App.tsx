@@ -29,6 +29,7 @@ import { LeaderboardModal } from './components/LeaderboardModal';
 import { PotSkinsModal } from './components/PotSkinsModal';
 import { ShareCardModal, webCards } from './components/ShareCardModal';
 import { AdBreakPreviewState, portalAds } from './game/ads';
+import { checkIn, isSpecial, reward as loginReward, season } from './game/season';
 import { missions, getTodayDateKey } from './game/daily';
 import { FLOWER_STAGES, POT_SKINS, POWER_UP_META } from './game/flowers';
 import {
@@ -180,6 +181,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
   const runIdRef = useRef(0);
   const progressRef = useRef(progress);
   progressRef.current = progress;
+
+  useEffect(() => {
+    if (!playgamaActive) setProgress(p => checkIn(p,todayKey));
+  }, [todayKey, playgamaActive]);
 
   // Keep the daily key fresh if the page stays open past midnight (tab focus / every minute).
   useEffect(() => {
@@ -556,6 +561,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
   const handleBuySkin = (skinId: PotSkinId, cost: number) => {
     setProgress((prev) => {
+      if (isSpecial(skinId) && (playgamaActive || season(getTodayDateKey()).pot !== skinId)) return prev;
       if (prev.coins < cost || prev.unlockedSkins.includes(skinId)) return prev;
       return {
         ...prev,
@@ -870,7 +876,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                       onClick={() => setShowPots(true)}
                       className="inline-flex min-h-[40px] items-center px-1.5 py-2 underline decoration-[#4A3550]/30 underline-offset-4 hover:text-[#4A3550]"
                     >
-                      Pot Skins
+                      {progress.login && !playgamaActive ? `Pots · Day ${progress.login.streak} +${loginReward(progress.login.streak)}` : 'Pot Skins'}
                     </button>
                     <span aria-hidden="true" className="hidden sm:inline">
                       ·
@@ -1241,6 +1247,7 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
 
       <PotSkinsModal
         open={showPots}
+        todayKey={todayKey}
         progress={progress}
         onSelectSkin={(skinId) => setProgress((prev) => ({ ...prev, selectedSkin: skinId }))}
         onBuySkin={handleBuySkin}

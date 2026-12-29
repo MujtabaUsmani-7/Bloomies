@@ -1,3 +1,6 @@
+import { isSpecial, reward, season } from '../game/season';
+import { formatReadableDate } from '../game/daily';
+import { isPlaygamaMode } from '../game/playgama';
 import { PotPreview } from './GardenScene';
 import { Check, Coins, Sparkles, X } from 'lucide-react';
 import { POT_SKINS, POWER_UP_META } from '../game/flowers';
@@ -5,6 +8,7 @@ import { PlayerProgress, PotSkinId, PowerUpType } from '../game/types';
 import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface PotSkinsModalProps {
+  todayKey: string;
   open: boolean;
   progress: PlayerProgress;
   onSelectSkin: (skinId: PotSkinId) => void;
@@ -17,7 +21,7 @@ interface PotSkinsModalProps {
 }
 
 export function PotSkinsModal({
-  open,
+  todayKey, open,
   progress,
   onSelectSkin,
   onBuySkin,
@@ -28,6 +32,10 @@ export function PotSkinsModal({
 }: PotSkinsModalProps) {
   useModalDismiss(open, onClose);
   if (!open) return null;
+  const week = season(todayKey);
+  const login = progress.login;
+  const pots = POT_SKINS.filter(s => !isSpecial(s.id) || progress.unlockedSkins.includes(s.id) ||
+    (!isPlaygamaMode() && week.pot===s.id)).sort((a,b)=>Number(b.id===week.pot)-Number(a.id===week.pot));
 
   return (
     <div
@@ -59,11 +67,17 @@ export function PotSkinsModal({
         </div>
 
         <div className="space-y-6 overflow-y-auto p-6">
-          {/* Pot Skins Section */}
+          {login && !isPlaygamaMode() && <section className="rounded-2xl bg-[#def4e7] p-4 text-[#245746]">
+            <h3 className="font-bold">{login.streak}-day streak · +{reward(login.streak)} coins collected</h3>
+            <div className="my-2 flex gap-1" aria-hidden="true">
+              {[1,2,3,4,5,6,7].map(i=><span key={i} className={`h-2 flex-1 rounded-full ${i<=login.streak?'bg-[#29816b]':'bg-white'}`}/>)}
+            </div>
+            <p className="text-xs">Visit tomorrow for {reward(login.streak+1)} coins. Miss a day and start again at 10. Rewards cap at 40 coins a day.</p>
+          </section>}
           <div>
             <h3 className="font-display text-lg font-bold text-[#4A3550]">Garden Pots</h3>
             <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {POT_SKINS.map((skin) => {
+              {pots.map((skin) => {
                 const isUnlocked = progress.unlockedSkins.includes(skin.id);
                 const isSelected = isUnlocked && progress.selectedSkin === skin.id;
                 const canAfford = progress.coins >= skin.cost;
@@ -85,6 +99,9 @@ export function PotSkinsModal({
                         </h4>
                         <p className="mt-0.5 text-xs leading-relaxed text-[#4A3550]/75">
                           {skin.description}
+                          {skin.id===week.pot && <span className="mt-1 block font-bold text-[#216854]">
+                            {isUnlocked ? 'Collected · Yours to keep' : 'Limited through '+formatReadableDate(week.end)+' · Keep forever'}
+                          </span>}
                         </p>
                       </div>
                     </div>

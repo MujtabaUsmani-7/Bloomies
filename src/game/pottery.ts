@@ -21,7 +21,15 @@ export function paintInlay(c:Context, id:PotSkinId, path:Point[]) {
       c.save();
       c.translate((k+.5)*len/n,0);
       c.beginPath();
-      if(glass){
+      if(id==='orchid'){
+        c.fillStyle='#ffedab';
+        c.moveTo(-10,0);c.lineTo(-2,-2);c.lineTo(0,-6);c.lineTo(2,-2);
+        c.lineTo(10,0);c.lineTo(2,2);c.lineTo(0,6);c.lineTo(-2,2);c.fill();
+      }else if(id==='lagoon'){
+        c.fillStyle='#e2ffff';
+        c.arc(-4,1,4,0,2*Math.PI);c.fill();
+        c.beginPath();c.arc(5,-2,2,0,2*Math.PI);c.fill();
+      }else if(glass){
         if(k%2===0){
           c.arc(-5,0,3.8,0,Math.PI*2);c.stroke();
           c.beginPath();c.arc(5,-2,2,0,Math.PI*2);c.fill();

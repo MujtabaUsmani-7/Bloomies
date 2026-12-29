@@ -4,7 +4,7 @@ export type GameMode = 'classic' | 'daily' | 'wild';
 
 export type PowerUpType = 'rain' | 'bee' | 'sunshine';
 
-export type PotSkinId = 'terracotta' | 'glass' | 'golden' | 'rooftop';
+export type PotSkinId = 'terracotta' | 'glass' | 'golden' | 'rooftop' | 'orchid' | 'lagoon';
 
 export interface FlowerStageDef {
   stage: number;
@@ -61,6 +61,7 @@ export interface LeaderboardEntry extends ScoreRecord {
 }
 
 export interface PlayerProgress {
+  login?: {date:string; streak:number};
   mission?: { day: string; count: number };
   bestScore: number;
   bestCombo: number;

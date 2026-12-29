@@ -1,3 +1,6 @@
+import { season } from '../game/season';
+import { weeklyBoard } from '../game/leaderboard';
+type BoardTab = LeaderboardMode | 'weekly';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Pencil, RefreshCw, Trophy, X } from 'lucide-react';
 import { formatReadableDate } from '../game/daily';
@@ -41,7 +44,7 @@ export function LeaderboardModal({
   onRename,
   onClose,
 }: LeaderboardModalProps) {
-  const [tab, setTab] = useState<LeaderboardMode>(initialMode);
+  const [tab, setTab] = useState<BoardTab>(initialMode);
   const [board, setBoard] = useState<LeaderboardBoard | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +58,28 @@ export function LeaderboardModal({
   const requestSeqRef = useRef(0);
 
   const loadBoard = useCallback(
-    async (targetTab: LeaderboardMode, opts: { force?: boolean; nameOverride?: string } = {}) => {
+    async (targetTab: BoardTab, opts: { force?: boolean; nameOverride?: string } = {}) => {
       const seq = ++requestSeqRef.current;
       const seqProgress = progressRef.current;
       const playerName = opts.nameOverride ?? seqProgress.playerName;
+      if (targetTab==='weekly') {
+        const {days}=season(todayKey);
+        const local=weeklyBoard(days,days.map(date=>buildLocalBoard({...seqProgress,playerName},'daily',date)));
+        setBoard(local);
+        setError(null);
+        setLoading(globalEnabled);
+        if (!globalEnabled) return;
+        try {
+          const boards=await Promise.all(days.map(date=>
+            (!opts.force && getCachedBoard('daily',date)) || fetchGlobalBoard('daily',date,seqProgress.playerId)));
+          if (requestSeqRef.current===seq) setBoard(weeklyBoard(days,boards));
+        } catch {
+          if (requestSeqRef.current===seq) setError('Weekly standings unavailable. Showing this device only.');
+        } finally {
+          if (requestSeqRef.current===seq) setLoading(false);
+        }
+        return;
+      }
       const localBoard = buildLocalBoard(
         { ...seqProgress, playerName },
         targetTab,
@@ -114,7 +135,7 @@ export function LeaderboardModal({
   const playerBest =
     board?.playerBest ??
     playerEntry?.score ??
-    (tab === 'classic' ? progress.bestScore : progress.dailyBestByDate[todayKey] || 0);
+    (tab === 'weekly' ? 0 : tab === 'classic' ? progress.bestScore : progress.dailyBestByDate[todayKey] || 0);
 
   const startEditingName = () => {
     setNameDraft(progress.playerName);
@@ -162,7 +183,7 @@ export function LeaderboardModal({
                 Garden Leaderboard
               </h2>
               <p className="truncate text-xs font-medium text-[#4A3550]/65">
-                {tab === 'daily'
+                {tab === 'weekly' ? 'Weekly Cup · Ends '+formatReadableDate(season(todayKey).end) : tab === 'daily'
                   ? `Today's Daily Garden · ${formatReadableDate(todayKey)}`
                   : 'All-time Classic Garden highs'}
               </p>
@@ -180,8 +201,8 @@ export function LeaderboardModal({
 
         <div className="flex flex-col gap-3 overflow-y-auto p-5">
           {/* Mode tabs */}
-          <div className="grid grid-cols-2 gap-1.5 rounded-2xl bg-[#4A3550]/6 p-1.5" role="tablist" aria-label="Leaderboard mode">
-            {(['classic', 'daily'] as LeaderboardMode[]).map((modeKey) => {
+          <div className="grid grid-cols-3 gap-1.5 rounded-2xl bg-[#4A3550]/6 p-1.5" role="tablist" aria-label="Leaderboard mode">
+            {(['classic', 'daily', 'weekly'] as BoardTab[]).map((modeKey) => {
               const active = tab === modeKey;
               return (
                 <button
@@ -194,18 +215,14 @@ export function LeaderboardModal({
                     active ? 'bg-white text-[#4A3550] shadow-xs' : 'text-[#4A3550]/65 hover:text-[#4A3550]'
                   }`}
                 >
-                  {modeKey === 'classic' ? (
-                    'Classic Garden'
-                  ) : (
-                    <>
-                      <span className="min-[400px]:hidden">Daily ({todayKey.slice(5)})</span>
-                      <span className="hidden min-[400px]:inline">Daily Garden ({todayKey.slice(5)})</span>
-                    </>
-                  )}
+                  {{classic:'Classic',daily:'Daily',weekly:'Weekly'}[modeKey]}
                 </button>
               );
             })}
           </div>
+          {tab==='weekly' && <p className="rounded-xl bg-[#def4e7] px-3 py-2 text-xs font-semibold text-[#215646]">
+            Finish Daily Garden to enter. Your best run each day can place in the top 25. Highest score wins. Resets Monday.
+          </p>}
 
           {/* Player identity */}
           <div className="rounded-2xl border border-[#4A3550]/10 bg-white/85 px-4 py-3">
@@ -311,7 +328,7 @@ export function LeaderboardModal({
                 </>
               ) : (
                 <span className="text-[#4A3550]/65">
-                  {tab === 'daily' ? 'Play today’s Daily Garden to join' : 'Play a run to join the board'}
+                  {tab==='weekly' && playerBest>0 ? 'Outside the top 25' : tab !== 'classic' ? 'Play today’s Daily Garden to join' : 'Play a run to join the board'}
                 </span>
               )}
             </span>
@@ -340,7 +357,7 @@ export function LeaderboardModal({
                 {tab === 'daily' ? 'No Daily Garden scores yet today' : 'No scores yet'}
               </div>
               <p className="mt-1 text-xs text-[#4A3550]/70">
-                {tab === 'daily'
+                {tab !== 'classic'
                   ? 'Finish a Daily Garden run to claim the very first spot.'
                   : 'Be the first gardener on the board — grow your best pot and submit a run.'}
               </p>
@@ -379,7 +396,7 @@ export function LeaderboardModal({
                         )}
                       </div>
                       <div className="truncate text-[11px] font-semibold text-[#4A3550]/60">
-                        {flower.name} · Combo x{entry.combo}
+                        {tab==='weekly' && entry.date.slice(5)+' / '}{flower.name} · Combo x{entry.combo}
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
@@ -396,7 +413,7 @@ export function LeaderboardModal({
 
           <p className="text-center text-[11px] font-medium text-[#4A3550]/55">
             {globalEnabled
-              ? `Live global leaderboard${lastUpdatedLabel ? ` · updated ${lastUpdatedLabel}` : ''} · best score per gardener counts`
+              ? `${loading ? 'Updating standings' : board?.source==='local' ? 'On this device' : board?.source==='cache' ? 'Saved global standings' : 'Live global leaderboard'}${lastUpdatedLabel ? ` · updated ${lastUpdatedLabel}` : ''} · ${tab==="weekly"?"one best per day":"best score per gardener counts"}`
               : 'Global leaderboard isn’t connected on this copy yet, so scores are saved on this device.'}
           </p>
         </div>
