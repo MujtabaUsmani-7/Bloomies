@@ -6,7 +6,7 @@ import {renderShareCardDataUrl} from '../game/renderer';
 import {handleBackdropClick, useModalDismiss} from './useModalDismiss';
 
 export const webCards = ['bloomies.mustacreations.workers.dev','localhost','127.0.0.1'].includes(location.hostname);
-const site = 'https://bloomiesgarden.blogspot.com/';
+const site = 'https://www.bloomiesgarden.com/';
 interface Props {
   open: boolean;
   score: number;

@@ -387,7 +387,7 @@ function setupGame(game){
     host.append(library);
     const schema=document.createElement('script');
     schema.type='application/ld+json';
-    const url='https://bloomiesgarden.blogspot.com/';
+    const url=location.origin+'/';
     schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':[
       {'@type':'WebSite',name:'Bloomies Garden',alternateName:['BloomiesGarden','Bloomies'],url},
       {'@type':'VideoGame',name:'Bloomies',alternateName:['Bloomies Garden','BloomiesGarden'],url,

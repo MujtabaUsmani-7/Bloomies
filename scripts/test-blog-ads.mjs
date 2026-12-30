@@ -13,7 +13,14 @@ const notify=buildSync({
   globalName:'blog',define:{'process.env.NODE_ENV':'"production"'}
 }).outputFiles[0].text;
 const origin='https://bloomies.mustacreations.workers.dev';
-const parentOrigin='https://bloomiesgarden.blogspot.com';
+const parentOrigin='https://www.bloomiesgarden.com';
+const legacy='https://bloomiesgarden.blogspot.com';
+for(const referrer of [parentOrigin+'/',legacy+'/',parentOrigin+'.example.org/','']){
+  const messages=[];
+  const parent={postMessage:(_,to)=>messages.push(to)};
+  vm.runInNewContext(notify+";blog.notifyBlogRound('classic',false,false)",{document:{referrer},window:{parent,location:{origin}}});
+  assert.deepEqual(messages,[referrer===legacy+'/'?legacy:parentOrigin]);
+}
 const OLD_KEY='c660d0c2a6d019532b7f6dffe05d7a0b';
 
 class ClassList{

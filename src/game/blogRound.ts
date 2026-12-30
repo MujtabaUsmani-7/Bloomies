@@ -6,8 +6,13 @@ export function notifyBlogRound(mode: GameMode, replay: boolean, adsRemoved: boo
   if (isPlaygamaMode()) return;
   if (adsRemoved || window.parent === window ||
       window.location.origin !== 'https://bloomies.mustacreations.workers.dev') return;
+  const blog = 'https://www.bloomiesgarden.com';
+  const legacy = 'https://bloomiesgarden.blogspot.com';
+  const referrer = typeof document === 'undefined' ? '' : document.referrer;
+  // Never target an arbitrary embedding site, even when the referrer is omitted.
+  const destination = referrer.startsWith(legacy + '/') ? legacy : blog;
   window.parent.postMessage(
     { type: 'bloomies:round', mode, phase: replay ? 'replay' : 'start' },
-    'https://bloomiesgarden.blogspot.com'
+    destination
   );
 }

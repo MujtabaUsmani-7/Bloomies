@@ -630,7 +630,7 @@ export function renderShareCardDataUrl(params: {
   ctx.font = '500 20px "Plus Jakarta Sans", sans-serif';
   ctx.font='700 28px sans-serif';
   ctx.fillStyle='#17674d';
-  ctx.fillText(params.website ? 'bloomiesgarden.blogspot.com' : 'Drop, merge, and grow your Golden Lotus', 400, 878);
+  ctx.fillText(params.website ? 'www.bloomiesgarden.com' : 'Drop, merge, and grow your Golden Lotus', 400, 878);
 
   return canvas.toDataURL('image/png');
 }
