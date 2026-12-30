@@ -495,7 +495,7 @@ function setupTheme(){
   }
   const body=document.body;
   const isHome=!!document.getElementById('bloomies-home');
-  document.querySelectorAll('ul.tabs .overflow-button > a:not([href])').forEach(a=>a.setAttribute('href','/2026/'));
+  document.querySelectorAll('div.overflow-button > a:not([href])').forEach(a=>a.setAttribute('href',isHome?'#garden-library':'/'));
   if(isHome)retag(document.querySelector('#header h1'),'DIV');
   const isItem=body.classList.contains('item-view');
   document.querySelectorAll('.bloomies-home-links').forEach(el=>el.remove());
