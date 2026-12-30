@@ -61,6 +61,12 @@ function variantHtml(baseHtml, variant) {
 
   let html = baseHtml;
   if (variant === 'itch') {
+    // Start fetching the deferred game module during the initial HTML parse.
+    const chunks = fs.readdirSync(path.join(DIST, 'assets')).filter(name => /^App-[a-zA-Z0-9_-]+\.(js|css)$/.test(name));
+    const hints = chunks.map(name => name.endsWith('.js')
+      ? '<link rel="modulepreload" crossorigin href="./assets/' + name + '">'
+      : '<link rel="preload" as="style" crossorigin href="./assets/' + name + '">');
+    html = html.replace('</head>', hints.join('\n') + '\n</head>');
     // Neutral build for itch.io + blog iframe embedding: no portal SDKs, runtime config.js.
     html = html.replace(CG_SDK_BLOCK, '').replace('<html ', '<html data-music="garden" ');
     html = html.replace(/([ \t]*)(<script type="module")/, `$1${CONFIG_SCRIPT}$2`);

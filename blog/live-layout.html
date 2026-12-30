@@ -166,8 +166,11 @@ body:not(.item-view) .jump-link a:hover{background:#ccecc8!important}
 }
 @media (prefers-reduced-motion:reduce){.skip-navigation{transition:none}}
 #bloomies-home{overflow-y:auto;overscroll-behavior:contain}
-#garden-stage{display:flex;flex:0 0 100%;flex-direction:column;min-height:0}
-#garden-stage>iframe{flex:1;min-height:0;height:0!important;width:100%!important}
+/* Keep the live iframe in place. Reparenting it restarts navigation. */
+body:has(#bloomies-home) .page_body:not(:has(#bloomies-home)){display:none!important}
+#bloomies-home>#garden-nav{flex:none}
+#bloomies-home>#garden-library{position:absolute;top:100%;left:0;content-visibility:auto;contain-intrinsic-size:auto 850px}
+#garden-library [aria-label="Optional analytics"]{margin:20px 0 0;border-radius:16px}
 #garden-library{flex:none;box-sizing:border-box;width:100%;padding:36px max(20px,calc((100% - 840px)/2)) 54px;background:#f0f7ed;color:#493550;font:16px/1.6 system-ui}
 #garden-library h1,#garden-library h2{color:#28543e;line-height:1.2;margin:0 0 12px;font:bold clamp(26px,4vw,38px)/1.2 Georgia,serif}
 #garden-library h2{margin-top:26px;font-size:23px}
@@ -179,6 +182,10 @@ body:not(.item-view) .jump-link a:hover{background:#ccecc8!important}
 <script>
 (function(){
 const origin='https://bloomies.mustacreations.workers.dev';
+if(location.pathname==='/'){
+  const hint=document.createElement('link');
+  hint.rel='preconnect';hint.href=origin;document.head.appendChild(hint);
+}
 const NAV={
   play:'/p/play-bloomies_0576966449.html',
   guide:'/2026/12/how-to-play-bloomies-calm-guide-to.html',
@@ -190,7 +197,7 @@ const NAV={
   contact:'/p/contact.html'
 };
 const PAGE_META={
-  '/':{title:'Bloomies Garden \u2014 Free Flower Merge Game',desc:'Play Bloomies Garden free online. Merge flowers from Seed to Golden Lotus in Classic, Daily or Wild Garden. Explore all 11 stages and read the game guides.'},
+  '/':{title:'Bloomies Garden \u2014 Free Flower Merge Game',desc:'Play Bloomies free at BloomiesGarden.com. Merge matching flowers to grow the Golden Lotus in Classic, Daily or Wild Garden. No download needed.'},
   '/p/play-bloomies_0576966449.html':{title:'Play Bloomies \u2013 Free Flower Merge Puzzle | Bloomies Garden',desc:'Play Bloomies free in your browser: a cozy drop-and-merge flower puzzle. Match blooms, use Rain, Bee and Sunshine power-ups, and grow the Golden Lotus in Classic or Daily Garden.'},
   '/p/about.html':{title:'About Bloomies & Musta Creations | Bloomies Garden',desc:'Meet Bloomies Garden: a cozy browser flower-merge puzzle by Musta Creations, how it plays, and why this blog exists.'},
   '/p/contact.html':{title:'Contact Musta Creations | Bloomies Garden',desc:'Contact Musta Creations about Bloomies. Report a bug, suggest a new flower or ask a question by comment or email.'},
@@ -361,16 +368,14 @@ function setupGame(game){
   const ads=createAds(slots);
 
   if(home){
-    const stage=document.createElement('div');
-    stage.id='garden-stage';
-    host.insertBefore(stage,game);
-    stage.append(nav,top.el,game);
+    host.insertBefore(nav,game);
+    host.insertBefore(top.el,game);
     game.title='Play Bloomies Garden - free flower merge game';
     const library=document.createElement('section');
     library.id='garden-library';
     library.innerHTML=`
-      <h1>Bloomies Garden</h1>
-      <p>Bloomies Garden (BloomiesGarden) is a free flower merge game by Musta Creations. Drop a seed into the pot and touch two matching blooms together to grow the next flower. Can you grow the Golden Lotus before the pot fills up?</p>
+      <h1>Play Bloomies Garden: Free Flower Merge Game</h1>
+      <p>BloomiesGarden is a free garden puzzle game by Musta Creations. Play Bloomies on your phone or computer without a download. Drop a seed into the pot and touch two matching blooms together to grow the next flower. Can you grow the Golden Lotus before the pot fills up?</p>
       <h2>Choose a garden</h2>
       <p>Start in <strong>Classic Garden</strong> to learn the 11 stages. Keep your largest flower near one side and leave room beside it for its twin. Check the next drop before filling a gap.</p>
       <p>In <strong>Daily Garden</strong>, everyone gets the same sequence for the day. Compare scores with a friend or compete in the <a href="/2026/12/bloomies-garden-weekly-cup-guide-scores.html">Weekly Cup</a>. Try <strong>Wild Garden</strong> for special cards and hybrid flowers.</p>
@@ -383,14 +388,16 @@ function setupGame(game){
         <a href="/2026/12/bloomies-wild-garden-guide-all-3-hybrid.html">Wild Garden hybrids</a>
         <a href="/2026/12/bloomies-power-up-guide-when-to-use.html">Rain, Bee and Sunshine</a>
       </nav>
-      <a href="#garden-stage">Back to the game</a> &middot; <a href="/p/about.html">About Musta Creations</a>`;
+      <a href="#garden-nav">Back to the game</a> &middot; <a href="${NAV.play}">Play with instructions</a> &middot; <a href="/p/about.html">About Musta Creations</a> &middot; <a href="${NAV.contact}">Contact</a> &middot; <a href="${NAV.privacy}">Privacy</a>`;
     host.append(library);
+    const preferences=document.querySelector('[aria-label="Optional analytics"]');
+    if(preferences)library.appendChild(preferences);
     const schema=document.createElement('script');
     schema.type='application/ld+json';
-    const url=location.origin+'/';
+    const url='https://www.bloomiesgarden.com/';
     schema.textContent=JSON.stringify({'@context':'https://schema.org','@graph':[
-      {'@type':'WebSite',name:'Bloomies Garden',alternateName:['BloomiesGarden','Bloomies'],url},
-      {'@type':'VideoGame',name:'Bloomies',alternateName:['Bloomies Garden','BloomiesGarden'],url,
+      {'@type':'WebSite',name:'Bloomies Garden','@id':url+'#website',alternateName:['BloomiesGarden','Bloomies'],url},
+      {'@type':'VideoGame',name:'Bloomies',isPartOf:{'@id':url+'#website'},alternateName:['Bloomies Garden','BloomiesGarden'],url,
        publisher:{'@type':'Organization',name:'Musta Creations'},description:PAGE_META['/'].desc,
        gamePlatform:'Web browser',genre:'Puzzle',isAccessibleForFree:true,image:origin+'/og-image.jpg'}
     ]});
@@ -488,6 +495,8 @@ function setupTheme(){
   }
   const body=document.body;
   const isHome=!!document.getElementById('bloomies-home');
+  document.querySelectorAll('ul.tabs .overflow-button > a:not([href])').forEach(a=>a.setAttribute('href','/2026/'));
+  if(isHome)retag(document.querySelector('#header h1'),'DIV');
   const isItem=body.classList.contains('item-view');
   document.querySelectorAll('.bloomies-home-links').forEach(el=>el.remove());
   const centered=document.querySelector('.page_body .centered')||document.querySelector('.centered');
@@ -512,7 +521,7 @@ function setupTheme(){
     const popTitle=document.querySelector('#PopularPosts1 > .title');
     if(popTitle){if(/popular posts/i.test(popTitle.textContent))popTitle.textContent='More from the garden';retag(popTitle,'H2')}
   }else{
-    retag(document.querySelector('.main-heading'),'H1');
+    if(!isHome)retag(document.querySelector('.main-heading'),'H1');
     document.querySelectorAll('.blog-posts .post-title,#FeaturedPost1 .post-title').forEach(el=>retag(el,'H2'));
   }
   // Clean generic "Read more" links (better screen-reader labels and SEO).

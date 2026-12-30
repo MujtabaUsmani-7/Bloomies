@@ -1,0 +1,25 @@
+import fs from 'node:fs';
+import vm from 'node:vm';
+import assert from 'node:assert/strict';
+const src=fs.readFileSync(new URL('../blog/analytics.html',import.meta.url),'utf8').trim().slice(8,-9);
+const store=new Map();
+function run(search=''){
+const scripts=[],actions={},cookies=[];
+let reload=false;
+const el=()=>({style:{},setAttribute(){},appendChild(n){if(n.onclick)actions[n.textContent]=n.onclick},prepend(){},replaceChildren(){}});
+const document={createElement:el,getElementById:()=>null,body:el(),head:{appendChild(n){scripts.push(n.src)}},get cookie(){return '_ga=1; _clck=abc; game=123'},set cookie(v){cookies.push(v)}};
+const ctx={URL,URLSearchParams,document,location:{search,hostname:'www.bloomiesgarden.com',origin:'https://www.bloomiesgarden.com',pathname:'/',reload(){reload=true}},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)}};
+ctx.window=ctx;vm.runInNewContext(src,ctx);return {actions,scripts,cookies,ctx,reloaded:()=>reload};
+}
+let a=run();assert.equal(a.scripts.length,0);a.actions['No thanks']();a=run();assert.equal(a.scripts.length,0);a.actions['Analytics settings: off']();a.actions['Allow analytics']();
+const tags=['https://www.googletagmanager.com/gtag/js?id=G-K3Z3GJ061L','https://www.clarity.ms/tag/101axtbh728'];
+assert.deepEqual(a.scripts,tags);a=run();assert.deepEqual(a.scripts,tags);assert.equal(a.ctx.dataLayer[0][2].ad_storage,'denied');a.actions['Analytics settings: on']();a.actions['No thanks']();assert(a.reloaded());assert(a.cookies.length && !a.cookies.some(v=>v.startsWith('game=')));assert.equal(run().scripts.length,0);console.log('Passed: default, decline, opt-in, reload, withdrawal');
+
+store.set('bloomies.statistics.v1','yes');
+for(const network of ['instagram','tiktok','youtube']){
+ const result=run('?src='+network+'&private=123');
+ assert.equal(result.ctx.dataLayer[2][2].page_location,'https://www.bloomiesgarden.com/?utm_source='+network+'&utm_medium=social&utm_campaign=bloomies_garden');
+ assert.equal(result.ctx.clarity.q[1][2],network);
+}
+assert.equal(run('?utm_source=musta_qa&utm_medium=test&secret=abc').ctx.dataLayer[2][2].page_location,'https://www.bloomiesgarden.com/?utm_source=musta_qa&utm_medium=test');
+console.log('Passed: platform attribution, Clarity labels and query filtering');

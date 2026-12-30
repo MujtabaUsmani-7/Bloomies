@@ -1,0 +1,43 @@
+<script>
+(function(){
+'use strict';
+if(location.hostname!=='www.bloomiesgarden.com'||window.bloomiesStats)return;
+window.bloomiesStats=true;
+const key='bloomies.statistics.v1', id='G-K3Z3GJ061L';
+function load(src){const s=document.createElement('script');s.async=true;s.src=src;document.head.appendChild(s)}
+function start(){
+  window.dataLayer=window.dataLayer||[];
+  function gtag(){window.dataLayer.push(arguments)}
+  gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+  const params=new URLSearchParams(location.search);
+  const landing=new URL(location.pathname,location.origin);
+  const source=params.get('src');
+  if(['instagram','tiktok','youtube'].includes(source)){
+    landing.searchParams.set('utm_source',source);
+    landing.searchParams.set('utm_medium','social');
+    landing.searchParams.set('utm_campaign','bloomies_garden');
+  }
+  for(const name of ['utm_source','utm_medium','utm_campaign','utm_content']){
+    const value=params.get(name);
+    if(value&&/^[a-z0-9_-]{1,60}$/i.test(value))landing.searchParams.set(name,value);
+  }
+  gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:landing.href});
+  load('https://www.googletagmanager.com/gtag/js?id='+id);
+  const q=window.clarity=window.clarity||function(){(q.q=q.q||[]).push(arguments)};
+  q('consentv2',{analytics_Storage:'granted',ad_Storage:'denied'});
+  if(landing.searchParams.has('utm_source'))q('set','visit_source',landing.searchParams.get('utm_source'));
+  load('https://www.clarity.ms/tag/101axtbh728');
+}
+function setup(){
+ let choice='';try{choice=localStorage.getItem(key)||''}catch(e){}
+ const box=document.createElement('div');box.setAttribute('role','group');box.setAttribute('aria-label','Optional analytics');box.style.cssText='background:#fff9ef;color:#314d41;padding:10px 14px;text-align:center;font:14px/1.45 system-ui;position:relative;z-index:2';
+ const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.style.cssText='font:600 14px system-ui;background:#daf2df;color:#174632;border:none;border-radius:20px;margin:4px;padding:9px 14px;cursor:pointer';b.textContent=text;b.onclick=fn;box.appendChild(b)};
+ function compact(){box.replaceChildren();btn('Analytics settings: '+(choice==='yes'?'on':'off'),ask);(document.getElementById('garden-library')||document.getElementById('garden-footer')||document.body).appendChild(box)}
+ function save(v){const active=choice==='yes';choice=v;try{localStorage.setItem(key,v)}catch(e){}compact();if(v==='yes'&&!active)start();if(v==='no'&&active){window['ga-disable-'+id]=true;if(window.clarity)window.clarity('consentv2',{analytics_Storage:'denied',ad_Storage:'denied'});for(const cookie of document.cookie.split(';')){const n=cookie.split('=')[0].trim();if(/^(_ga($|_)|_clck$|_clsk$)/.test(n))for(const domain of ['','; Domain=bloomiesgarden.com','; Domain=www.bloomiesgarden.com'])document.cookie=n+'=; Max-Age=0; Path=/'+domain}location.reload()}}
+ function ask(){box.textContent='Allow optional cookies for Google Analytics visit counts and Microsoft Clarity heatmaps and session recordings? Change this anytime under Analytics settings. ';const a=document.createElement('a');a.href='/p/privacy-policy.html';a.textContent='Privacy';box.appendChild(a);btn('Allow analytics',()=>save('yes'));btn('No thanks',()=>save('no'))}
+ if(location.pathname==='/p/privacy-policy.html'){const article=document.querySelector('.post-body');if(article){const note=document.createElement('p');note.textContent='Optional analytics: With your permission, Google Analytics measures visits and Microsoft Clarity provides heatmaps and session recordings. They use cookies and receive page, device and interaction data. Your choice is stored locally. To withdraw, open Analytics settings at the bottom of the page and select No thanks.';article.appendChild(note)}}
+ if(choice){compact();if(choice==='yes')start()}else{ask();document.body.prepend(box)}
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+})();
+</script>
