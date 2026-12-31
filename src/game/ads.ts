@@ -17,14 +17,15 @@ export interface AdBreakPreviewState {
   secondsLeft: number;
   /** True while a real portal ad is being requested or played. */
   portalAd?: boolean;
-  promo?: { power: PowerUpType; close: () => void };
+  offer?: { power: PowerUpType; close: () => void; watch?: () => void;
+    alternative?: () => void; label?: string };
 
 }
 
 declare global {
   interface Window {
     bloomiesPowerAd?: (placement: {
-      type: 'pause'; name: string; beforeAd(): void; afterAd(): void; adBreakDone(): void;
+      type: 'pause' | 'reward'; name: string; beforeReward?(show: () => void): void; adViewed?(): void; adDismissed?(): void; beforeAd(): void; afterAd(): void; adBreakDone(): void;
     }) => void;
   }
 }
@@ -120,50 +121,95 @@ class PortalAdService {
 
   get busy() { return this.adInFlight; }
 
-  // Only the website bundle supplies this hook. Other portal builds keep their own breaks.
-  public powerBreak(power: PowerUpType, removed: boolean) {
-    const request = window.bloomiesPowerAd;
-    if (!request || removed || this.adInFlight || this.platform !== 'standalone' ||
-        window.location.origin !== 'https://bloomies.mustacreations.workers.dev') return;
+  get websiteAds() {
+    return this.platform === 'standalone' && !!window.bloomiesPowerAd &&
+      window.location.origin === 'https://bloomies.mustacreations.workers.dev';
+  }
 
+  offerRefill(power: PowerUpType, grant: () => void, alternative?: () => void, label?: string) {
+    const request = window.bloomiesPowerAd;
+    if (!request || !this.websiteAds || this.busy || !this.previewListener) return;
     this.adInFlight = true;
-    soundEngine.setAdMuted(true);
-    const base = { kind: 'interstitial' as const, placementLabel: power, secondsLeft: 0 };
-    const show = (state: Partial<AdBreakPreviewState>) =>
-      this.previewListener?.({ ...base, active: true, ...state });
-    let phase: 'waiting' | 'paid' | 'promo' | 'done' = 'waiting';
-    let timer = 0;
-    const finish = () => {
+    const base = { kind: 'rewarded' as const, placementLabel: power, secondsLeft: 0 };
+    let phase: 'loading'|'offer'|'watching'|'done' = 'loading';
+    let earned = false;
+    const finish = (action?: () => void) => {
       if (phase === 'done') return;
       phase = 'done';
       clearTimeout(timer);
       this.adInFlight = false;
       soundEngine.setAdMuted(false);
       this.previewListener?.({ ...base, active: false });
+      action?.();
     };
-    const fallback = () => {
-      if (phase !== 'waiting') return;
-      phase = 'promo';
+    const unavailable = () => {
+      if (phase !== 'loading') return;
       clearTimeout(timer);
-      timer = window.setTimeout(finish, 3000);
-      show({ promo: { power, close: finish } });
+      phase='offer';
+      this.previewListener?.({...base,active:true,offer:{
+        power,close:()=>finish(),label,alternative:alternative && (()=>finish(alternative))
+      }});
     };
-    show({ portalAd: true });
-    timer = window.setTimeout(fallback, 1800);
+    let timer = window.setTimeout(unavailable, 3000);
+    this.previewListener({...base,active:true,portalAd:true});
     try {
       request({
-        type: 'pause', name: 'power-' + power,
-        beforeAd: () => {
-          if (phase === 'done' || phase === 'paid') return;
+        type:'reward', name:'refill-'+power,
+        beforeReward: show => {
+          if (phase !== 'loading') return;
           clearTimeout(timer);
-          phase = 'paid';
-          show({ portalAd: true });
-          timer = window.setTimeout(finish, 120000);
+          phase = 'offer';
+          this.previewListener?.({...base,active:true,offer:{
+            power, close:()=>finish(), label, alternative:alternative && (()=>finish(alternative)),
+            watch:()=>{
+              if (phase !== 'offer') return;
+              phase='watching';
+              soundEngine.setAdMuted(true);
+              this.previewListener?.({...base,active:true,portalAd:true});
+              timer=window.setTimeout(()=>finish(),120000);
+              try {show()} catch {finish()}
+            }
+          }});
         },
-        afterAd: finish,
-        adBreakDone: () => phase === 'paid' ? finish() : fallback(),
+        beforeAd:()=>{}, afterAd:()=>{},
+        adViewed:()=>{if(phase==='watching')earned=true},
+        adDismissed:()=>finish(),
+        adBreakDone:()=>{if(phase==='loading')unavailable();else if(phase==='watching')finish(earned?grant:undefined)},
       });
-    } catch { fallback(); }
+    } catch {unavailable()}
+  }
+
+  public powerBreak(power: PowerUpType, removed: boolean) {
+    const request = window.bloomiesPowerAd;
+    if (!request || removed || this.busy || !this.websiteAds) return;
+    this.adInFlight = true;
+    const base = { kind:'interstitial' as const, placementLabel:power, secondsLeft:0 };
+    let done=false, started=false;
+    const finish=()=>{
+      if(done)return;
+      done=true;
+      clearTimeout(timer);
+      this.adInFlight=false;
+      if(started){
+        soundEngine.setAdMuted(false);
+        this.previewListener?.({...base,active:false});
+      }
+    };
+    let timer=window.setTimeout(finish,1800);
+    try {
+      request({
+        type:'pause',name:'power-'+power,
+        beforeAd:()=>{
+          if(done||started)return;
+          started=true;
+          clearTimeout(timer);
+          soundEngine.setAdMuted(true);
+          this.previewListener?.({...base,active:true,portalAd:true});
+          timer=window.setTimeout(finish,120000);
+        },
+        afterAd:finish,adBreakDone:finish,
+      });
+    } catch {finish()}
   }
 
   public isRewardedAvailable(): boolean {

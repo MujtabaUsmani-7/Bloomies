@@ -11,9 +11,9 @@
  */
 // Only initialize a paid H5 placement after provider approval and consent.
 if (location.origin === 'https://bloomies.mustacreations.workers.dev') {
-  // Set only for an approved H5 Games publisher. Leave empty for house promos.
+  // Set only for an approved H5 Games publisher. Leave empty to skip ad breaks.
   const h5Client = '';
-  let ready = false;
+
   if (/^ca-pub-[0-9]{16}$/.test(h5Client)) {
     const tag = document.createElement('script');
     tag.async = true;
@@ -21,13 +21,10 @@ if (location.origin === 'https://bloomies.mustacreations.workers.dev') {
     tag.src = 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' + h5Client;
     window.adsbygoogle = window.adsbygoogle || [];
     window.adBreak = window.adConfig = options => window.adsbygoogle.push(options);
-    window.adConfig({ preloadAdBreaks: 'auto', onReady: () => { ready = true; } });
+    window.adConfig({ preloadAdBreaks: 'auto', onReady: () => { window.bloomiesPowerAd = placement => window.adBreak(placement); } });
     document.head.appendChild(tag);
   }
-  window.bloomiesPowerAd = placement => {
-    if (ready) window.adBreak(placement);
-    else placement.adBreakDone();
-  };
+
 }
 
 window.BLOOMIES_CONFIG = {

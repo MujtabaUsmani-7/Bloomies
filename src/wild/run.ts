@@ -43,6 +43,12 @@ export class WildRun {
   next=freeDrop(0);
   matches=0;
   rainClaimed=false;
+  refillEmpty(key: PowerUpType){
+    if(this.disposed||this.stock[key]||this.phase!=='playing')return;
+    this.stock[key]=1;
+    this.dirty=true;
+    this.flush();
+  }
   grantRain(){
     if(this.disposed||this.rainClaimed)return;
     this.rainClaimed=true;

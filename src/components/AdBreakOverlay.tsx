@@ -1,31 +1,20 @@
-import { FlowerThumbnail } from './FlowerThumbnail';
 import { PlayCircle } from 'lucide-react';
 import { AdBreakPreviewState } from '../game/ads';
 
-interface AdBreakOverlayProps {
-  preview: AdBreakPreviewState;
-}
 
-export function AdBreakOverlay({ preview }: AdBreakOverlayProps) {
+export function AdBreakOverlay({ preview }: {preview: AdBreakPreviewState}) {
   if (!preview.active) return null;
-
-  if (preview.promo) {
-    const { power, close } = preview.promo;
-    const stage = {
-      rain: [10, 'Grow the Golden Lotus', 'Discover all 11 blooms in Classic Garden.'],
-      bee: [6, 'Explore Wild Garden', 'Discover three rare hybrids and four arenas.'],
-      sunshine: [4, 'Try the Daily Garden', 'A fresh puzzle every day. Can you beat your best?'],
-    } as const;
-    const [flower, headline, detail] = stage[power];
-    return <div role="dialog" aria-modal="true" aria-label="Musta Creations promotion"
+  if (preview.offer) {
+    const { power, watch, alternative, label, close } = preview.offer;
+    const name = power[0].toUpperCase()+power.slice(1);
+    return <div role="dialog" aria-modal="true" aria-label={name+' refill'}
       className="fixed inset-0 z-[80] grid place-items-center bg-[#301f3c]/60 p-3 backdrop-blur-sm">
-      <section className="garden-promo">
-        <small>Musta Creations · Promo</small>
-        <FlowerThumbnail stage={flower} size={88} />
-        <h2>{headline}</h2>
-        <p>{detail}</p>
-        <button type="button" autoFocus onClick={close}>Back to game</button>
-        <div aria-hidden="true" className="promo-time" />
+      <section className="refill-offer">
+        <h2>Out of {name}?</h2>
+        <p>{watch?'Finish an ad to earn one charge.':'No ads available right now.'}</p>
+        {watch && <button type="button" onClick={watch}>Watch ad · +1 {name}</button>}
+        {alternative && <button type="button" onClick={alternative}>{label}</button>}
+        <button autoFocus type="button" style={{background:'transparent',color:'#54415b'}} onClick={close}>Back to game</button>
       </section>
     </div>;
   }

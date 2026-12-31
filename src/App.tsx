@@ -585,8 +585,16 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   );
 
   const handleTriggerPowerUp = (type: PowerUpType) => {
-    if (gameState !== 'PLAYING') return;
+    if (gameState !== 'PLAYING' || portalAds.busy) return;
     if (progress.powerUps[type] <= 0) {
+      if (portalAds.websiteAds && !progress.adsRemoved) {
+        setActivePowerUp(null);
+        portalAds.offerRefill(type, () => {
+          setProgress(p => ({...p,powerUps:{...p.powerUps,[type]:p.powerUps[type]+1}}));
+          setTrailNotice('+1 '+POWER_UP_META[type].name+' · Ready to use');
+        }, () => {setSupply(type);setShowPots(true)}, 'Shop with coins');
+        return;
+      }
       setSupply(type);
       setShowPots(true);
       return;
@@ -608,13 +616,13 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       return;
     }
 
+    if (activePowerUp !== type) portalAds.powerBreak(type, progress.adsRemoved);
     setActivePowerUp((cur) => (cur === type ? null : type));
   };
 
   const handleConsumePowerUp = useCallback((type: PowerUpType) => {
     setGuided(false);
     gardenPulse(document.querySelector('[data-item="'+type+'"]'));
-    portalAds.powerBreak(type, progressRef.current.adsRemoved);
     setActivePowerUp(null);
     setProgress((prev) => ({
       ...prev,
@@ -1187,7 +1195,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                         <small className="touch-help">{key==='rain'?'Clear small':key==='bee'?'Swap two':'Grow one'}</small>
                       </div>
                       <div className="font-mono text-[11px] font-semibold text-[#4A3550]/65 tabular-nums">
-                        {count > 0 ? `${count} left` : `${POWER_UP_META[key].cost}c`}
+                        {count > 0 ? `${count} left` : portalAds.websiteAds && !progress.adsRemoved ? 'Refill' : `${POWER_UP_META[key].cost}c`}
                       </div>
                     </div>
                   </div>

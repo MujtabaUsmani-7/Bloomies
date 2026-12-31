@@ -126,7 +126,7 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
     notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
     portalAds.beginRound();
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update,
-      type=>portalAds.powerBreak(type,progress.adsRemoved));
+      type=>{if(type==='rain')portalAds.powerBreak(type,progress.adsRemoved)});
     if(iteration===bonusRun.current)run.coins=50;
     game.current=run;update(run.snapshot());
     return attach(canvas.current!,run,()=>shown.current);
@@ -206,10 +206,21 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
       <footer>
         {s&&(['rain','bee','sunshine'] as const).map((key,i)=>{
           const Icon=[CloudRain,BeeIcon,Sun][i];
+          const offer=!s.stock[key]&&portalAds.websiteAds&&!progress.adsRemoved;
           return <button key={key} aria-pressed={s.power===key}
-            disabled={!active||s.phase!=='playing'||(!s.stock[key]&&s.coins<W.refill)}
-            onClick={()=>game.current?.activate(key)}>
-            <Icon size={16}/>{['Rain','Bee','Sunshine'][i]} {s.stock[key]||<><Coins size={13}/>{W.refill}</>}
+            disabled={!active||s.phase!=='playing'||(!offer&&!s.stock[key]&&s.coins<W.refill)}
+            onClick={()=>{
+              const run=game.current;
+              if(!run||portalAds.busy||!run.canPlay)return;
+              if(offer&&run.power!==key){
+                portalAds.offerRefill(key,()=>run.refillEmpty(key),
+                  run.coins>=W.refill?()=>run.activate(key):undefined,'Use '+W.refill+' coins');
+                return;
+              }
+              run.activate(key);
+              if(key!=='rain'&&run.power===key)portalAds.powerBreak(key,progress.adsRemoved);
+            }}>
+            <Icon size={16}/>{['Rain','Bee','Sunshine'][i]} {s.stock[key]||(offer?'Refill':<><Coins size={13}/>{W.refill}</>)}
           </button>
         })}
       </footer>
