@@ -27,9 +27,14 @@ with sync_playwright() as p:
         page=browser.new_page(viewport={'width':w,'height':h},has_touch=touch,is_mobile=touch)
         page.set_default_timeout(6000)
         page.route('**/*',serve)
-        page.add_init_script("""window.tracks=[];window.Audio=class extends Audio {
-          constructor(src) {super(src); if(src.endsWith('bgm.mp3')) tracks.push(this);}
-        };""")
+        page.add_init_script("""
+          window.tracks=[];
+          const start=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(...args){
+            if(this.loop) tracks.push(this);
+            return start.apply(this,args);
+          };
+        """)
         def button(name):
             return page.get_by_role('button',name=re.compile(name,re.I)).filter(visible=True).first
         def click(name):
@@ -84,13 +89,13 @@ with sync_playwright() as p:
             assert not promo.count()
             target(.72)
             promo.wait_for(timeout=1300)
-            assert page.evaluate('tracks.every(t=>t.paused)')
+            assert page.evaluate('tracks.length>0 && tracks.every(t=>t.context.state!=="running")')
             page.screenshot(path=f'../power-{mode}-{w}.png')
             if mode=='Play Classic':
                 promo.wait_for(state='hidden',timeout=4200)
             else: click('Back to game')
             page.wait_for_timeout(450)
-            assert page.evaluate('tracks.some(t=>!t.paused)')
+            assert page.evaluate('tracks.some(t=>t.context.state==="running")')
             # Opt into the simulated provider and exercise no fill, a thrown error or a stall.
             page.evaluate('''() => {
               window.adsbygoogle[0].onReady();
@@ -112,11 +117,11 @@ with sync_playwright() as p:
             click('^Rain')
             assert page.evaluate("placements.join()==='power-rain'"),mode
             assert not promo.count()
-            assert page.evaluate('tracks.every(t=>t.paused)')
+            assert page.evaluate('tracks.length>0 && tracks.every(t=>t.context.state!=="running")')
             page.evaluate('endPaid()')
             page.wait_for_timeout(350)
             assert not promo.count()
-            assert page.evaluate('tracks.some(t=>!t.paused)')
+            assert page.evaluate('tracks.some(t=>t.context.state==="running")')
             print(w,mode,'Bee, Sunshine, paid Rain and resume passed',flush=True)
         page.close()
     browser.close()

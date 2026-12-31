@@ -1,4 +1,5 @@
 import M from 'matter-js';
+import { rollingBloom, inheritRoll, settleBlooms } from '../game/roll';
 import { FLOWER_STAGES as flowers, POT_SKINS } from '../game/flowers';
 import type { PotSkinId, PowerUpType } from '../game/types';
 import { freeDrop } from '../game/daily';
@@ -139,7 +140,7 @@ export class WildRun {
     const plugin:Meta={kind:opts.hybrid?'hybrid':opts.curse?'curse':'bloom',stage,
       hybridType:opts.hybrid,spawnTime:this.time,lastBounce:-Infinity,depth:opts.depth??0,
       meteor:!!opts.meteor,origin:pos,bites:0,nextBite:this.time+W.chompMs};
-    const b=M.Bodies.circle(pos.x,pos.y,r,{plugin,label:plugin.kind,
+    const b=rollingBloom(pos.x,pos.y,r,{plugin,label:plugin.kind,
       density:W.density*(opts.meteor?W.meteorDensity:1),friction:W.friction*(this.mods.sap?W.sap:1),
       restitution:this.field.level===2?W.woodBounce:W.bounce,frictionAir:W.air}) as Bloom;
     this.bodies.set(b.id,b);M.Composite.add(this.engine.world,b);return b;
@@ -176,11 +177,12 @@ export class WildRun {
     this.change('playing');this.flush();
   }
   private grow(stage:number,p:Point){
-    this.spawn(stage,p);
+    const grown=this.spawn(stage,p);
     if(this.highest<W.discovery&&stage>=W.discovery)this.draftDue=true;
     this.highest=Math.max(this.highest,stage);
     this.reward(flowers[stage].points,W.coinPerMerge);this.burst(p,flowers[stage].primaryColor);
     audio.playMerge(stage,1);
+    return grown;
   }
   private split(b:Bloom){
     const m=meta(b);
@@ -230,7 +232,7 @@ export class WildRun {
         for(const lotus of this.core){lotus.isSensor=true;M.Body.setStatic(lotus,true)}
         this.beginFever();
       }else{
-        this.remove(a);this.remove(b);this.grow(u.stage+1,p);
+        this.remove(a);this.remove(b);inheritRoll(this.grow(u.stage+1,p),a,b);
         this.matches++;
         if(this.matches===1||this.matches%5===0){
           const coins=this.matches===1?5:W.refill;
@@ -308,6 +310,7 @@ export class WildRun {
     this.roots.update(all,dt,this.mods.magnet);
     for(const b of all)if(meta(b).kind==='hybrid')tickHybrid(b,[...this.bodies.values()],this.time,this.field.mid,this);
     M.Engine.update(this.engine,dt);
+    settleBlooms(this.engine,dt);
     for(const contact of this.contacts.splice(0)){
       this.resolve(contact);if(!this.canPlay)break;
     }

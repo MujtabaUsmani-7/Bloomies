@@ -2,14 +2,15 @@ import { ShareCardModal } from '../components/ShareCardModal';
 import { GardenScene } from '../components/GardenScene';
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
-import { Coins, Flower2, Volume2, VolumeX, Pause, ChevronLeft, CloudRain, Sun } from 'lucide-react';
+import { Coins, Flower2, Pause, ChevronLeft, CloudRain, Sun } from 'lucide-react';
 import { BeeIcon } from '../components/BeeIcon';
 import { RainOffer } from '../components/RainOffer';
 import { AdBreakOverlay } from '../components/AdBreakOverlay';
 import { portalAds, type AdBreakPreviewState } from '../game/ads';
 import { getPlaygamaState, isPlaygamaMode, usePlaygamaState } from '../game/playgama';
-import { hasGardenMusic, soundEngine } from '../game/sound';
-import { loadProgress, saveProgress } from '../game/storage';
+import { VolumeControl } from "../components/VolumeControl";
+import { soundEngine } from '../game/sound';
+import { loadProgress } from '../game/storage';
 import { FlowerThumbnail } from '../components/FlowerThumbnail';
 import { WildRun, owned, type Snapshot } from './run';
 import { recipes } from './vinesAndHybrids';
@@ -97,19 +98,8 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun,visible=()=>true){
 export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boolean}){
   const shown=useRef(visible);
   shown.current=visible;
-  useEffect(()=>{if(visible)setSound(loadProgress().soundEnabled)},[visible]);
   const [sharing,setSharing]=useState(false);
   const [progress]=useState(loadProgress);
-  const [sound,setSound]=useState(progress.soundEnabled);
-  function toggleSound(){
-    const enabled=!sound;
-    setSound(enabled);
-    soundEngine.setSettings(enabled,progress.hapticsEnabled);
-    saveProgress({...loadProgress(),soundEnabled:enabled});
-  }
-  useEffect(()=>{
-    soundEngine.setSettings(sound,progress.hapticsEnabled);
-  },[sound,progress.hapticsEnabled]);
   const [iteration,replay]=useState(0);
   const canvas=useRef<HTMLCanvasElement>(null);
   const game=useRef<WildRun|null>(null);
@@ -149,6 +139,15 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
   },[playgamaActive,playgama.audioEnabled,playgama.paused]);
   // Platform pauses freeze the frame loop separately from the player's pause.
   const blocked=playgama.paused||!!ad?.active;
+  useEffect(()=>{
+    soundEngine.setPause('wild',visible&&!!s?.paused);
+    return ()=>soundEngine.setPause('wild',false);
+  },[visible,s?.paused]);
+  useEffect(()=>{
+    if(!visible)return;
+    const frame=requestAnimationFrame(()=>soundEngine.startRound('wild'));
+    return ()=>cancelAnimationFrame(frame);
+  },[visible,iteration]);
   const active=!blocked&&!!s&&!s.paused&&s.phase!=='gameover'&&s.phase!=='draft';
   useEffect(()=>{
     if(!visible)return;
@@ -171,9 +170,7 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
         <div className="wild-row wild-nav">
           <button aria-label="Back to gardens" onClick={onExit}><ChevronLeft size={19}/>Gardens</button>
           <h1>Wild Garden</h1>
-          {(playgamaActive||hasGardenMusic())&&<button style={{minWidth:34}} aria-label={sound?'Mute sound':'Enable sound'} onClick={toggleSound}>
-            {sound?<Volume2 size={17}/>:<VolumeX size={17}/>}
-          </button>}
+          <VolumeControl />
           <button disabled={!active} aria-label="Pause" onClick={()=>{portalAds.manualPause();game.current?.pause()}}><Pause size={17}/></button>
         </div>
         {s&&<>

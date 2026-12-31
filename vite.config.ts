@@ -21,6 +21,8 @@ export default defineConfig(() => {
             return;
           }
           const distDir = path.resolve(__dirname, 'dist');
+          fs.mkdirSync(path.join(distDir,'audio'),{recursive:true});
+          fs.copyFileSync(path.resolve(__dirname,'playgama/audio/bgm.mp3'),path.join(distDir,'audio/bgm.mp3'));
           const srcAssets = path.resolve(__dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {

@@ -1,7 +1,12 @@
-import { flight, gardenPulse } from './beyond/flight';
-import { sites } from './beyond/sites';
-import { DAILY_BEDS, countBits, RAIN_COST, balance, collectRain, discover, trailFor, type Discovery } from './beyond/quests';
-import { Beyond } from './beyond/Beyond';
+import { RootChase } from './beyond/RootChase';
+import type { Outcome } from './beyond/chase';
+import type { Interlude } from './beyond/interludes';
+import type { Result } from './beyond/adventures';
+import { GardenGame } from './beyond/GardenGame';
+import { gardenPulse } from './beyond/flight';
+import { collectRain, winFour } from './beyond/quests';
+import FourInBloom from './beyond/FourInBloom';
+import './beyond/beyond.css';
 import { GardenScene } from './components/GardenScene';
 import { notifyBlogRound, notifyBlogMilestone } from './game/blogRound';
 import { WildGarden } from './wild/WildGarden';
@@ -19,8 +24,6 @@ import {
   Sparkles,
   Sun,
   Trophy,
-  Volume2,
-  VolumeX,
 } from 'lucide-react';
 import { RainOffer } from './components/RainOffer';
 import { AdBreakOverlay } from './components/AdBreakOverlay';
@@ -48,8 +51,9 @@ import {
   setGameLoadingProgress,
   usePlaygamaState,
 } from './game/playgama';
-import { hasGardenMusic, soundEngine } from './game/sound';
-import { loadProgress, saveProgress, STORAGE_KEY } from './game/storage';
+import { VolumeControl, VolumeContext } from "./components/VolumeControl";
+import { soundEngine } from './game/sound';
+import { loadProgress, saveProgress, withGardenRewards, STORAGE_KEY } from './game/storage';
 import {
   GameMode,
   GameState,
@@ -112,6 +116,7 @@ export default function App() {
     if (!playgama.active) return;
     const onClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
+      if (target?.closest('[data-volume],.bf-col,.grove-lamp'))return;
       if (target?.closest('button, [role="button"], a')) soundEngine.playUiClick();
     };
     document.addEventListener('click', onClick, true);
@@ -131,32 +136,16 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   const [visitedWild,setVisitedWild]=useState(false);
   const [peek,setPeek]=useState<PowerUpType|null>(null);
   const [supply,setSupply]=useState<PowerUpType>();
-  const focusBoard=()=>requestAnimationFrame(()=>document.querySelector<HTMLElement>('.playfield-frame canvas[aria-label]:not([hidden]), .visit-title')?.focus({preventScroll:true}));
+  const focusBoard=()=>requestAnimationFrame(()=>document.querySelector<HTMLElement>('.playfield-frame canvas[aria-label]:not([hidden])')?.focus({preventScroll:true}));
   const enterWild=()=>{setVisitedWild(true);onWild()};
 
-  const [visit,setVisit]=useState<import('./beyond/Beyond').Visit|null>(null);
-  const warmGarden=()=>{
-    const connection = (navigator as Navigator & {connection?:{saveData?:boolean}}).connection;
-    if (connection?.saveData) return;
-    void import('./beyond/world').catch(()=>{});};
-  const openGarden=(fromShop: boolean | object=false)=>{
-    if((gameFrozen && fromShop!==true)||!canvasRef.current)return;
-    setPeek(null);
-    setTrailNotice('');
-    const board=canvasRef.current.visit();
-    const rect=board.width?board:document.querySelector('.playfield-frame')!.getBoundingClientRect();
-    setVisit({rect,unseen:progress.unseen||[],species:[...new Set(progress.unlockedStages.filter(i=>Number.isInteger(i)&&i>=0&&i<11))]});
-  };
+  const [adventure, setAdventure] = useState<(Interlude & { species: number[] }) | null>(null);
   const [trailNotice,setTrailNotice]=useState('');
   useEffect(()=>{
     if(!trailNotice)return;
     const timer=setTimeout(()=>setTrailNotice(''),3500);
     return ()=>clearTimeout(timer);
   },[trailNotice]);
-  const leavePot = useCallback(() => {
-    setVisit(null);
-    focusBoard();
-  }, []);
   const canvasRef = useRef<BloomiesCanvasHandle | null>(null);
   const playgama = usePlaygamaState();
   const playgamaActive = playgama.active;
@@ -183,22 +172,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   const [discoveryBanner, setDiscoveryBanner] = useState<number | null>(null);
   const [rainClaimed, setRainClaimed] = useState(false);
   const [guided, setGuided] = useState(false);
-  const seen=useCallback((stages:number[])=>setProgress(p=>p.unseen?.length?{...p,unseen:p.unseen.filter(i=>!stages.includes(i))}:p),[]);
-  const [landed,setLanded]=useState(0);
-  const dayTrail=trailFor(progress,todayKey);
-  const pending=Math.floor(balance(progress)/RAIN_COST);
-  const watered = countBits(dayTrail.pollen);
-  const freeRain = watered < DAILY_BEDS || pending > 0;
-  const gardenGoal = pending ? '+' + pending + ' Rain ready'
-    : watered === DAILY_BEDS ? 'Water again tomorrow'
-    : watered ? watered + '/3 watered' : 'Water 3 for Rain';
-  const newBloom=progress.unseen?.at(-1);
-  const landmark=sites.find(s=>progress.unseen?.includes(s.stage));
-  const onDiscovery=useCallback((item:Discovery)=>{
-    const day=getTodayDateKey();
-    setTodayKey(day);
-    transactGarden(day,item);
-  },[]);
   const [reward, setReward] = useState(0);
   const count = progress.mission?.day === todayKey ? progress.mission.count : 0;
   const nextMission = missions.find(m => m.goal > count);
@@ -228,20 +201,20 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   const runIdRef = useRef(0);
   const progressRef = useRef(progress);
   progressRef.current = progress;
-  function transactGarden(day:string,item?:Discovery){
+  function transactGarden(day:string,item?:'four'){
     const commit=()=>{
       const latest=loadProgress();
       const current=progressRef.current;
       const base=(latest.rewardRevision??0)>(current.rewardRevision??0)?latest:current;
-      const next=item?discover(base,day,item):collectRain(base);
+      const next=item==='four'?winFour(base,day):collectRain(base);
       if(next===base)return;
       next.rewardRevision=(base.rewardRevision??0)+1;
       const extra=next.powerUps.rain-base.powerUps.rain;
       progressRef.current=next;
       saveProgress(next);
-      setProgress(p=>({...p,trail:next.trail,pollen:next.pollen,rewardRevision:next.rewardRevision,powerUps:{...p.powerUps,rain:next.powerUps.rain}}));
+      setProgress(p=>withGardenRewards(p,next));
+      if(item==='four')return;
       if(extra>0){
-        setLanded(extra);
         setTrailNotice('+' + extra + ' Rain saved · Use when ready');
         setPeek(null);
       }else soundEngine.playPowerUp('sunshine');
@@ -255,29 +228,16 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       if(event.key!==STORAGE_KEY||!event.newValue)return;
       const incoming=loadProgress();
       if((incoming.rewardRevision??0)>(progressRef.current.rewardRevision??0)){
-        setProgress(p=>({...p,trail:incoming.trail,pollen:incoming.pollen,rewardRevision:incoming.rewardRevision,powerUps:{...p.powerUps,rain:incoming.powerUps.rain}}));
+        setProgress(p=>withGardenRewards(p,incoming));
       }
     };
     window.addEventListener('storage',sync);
     return ()=>window.removeEventListener('storage',sync);
   },[playgamaActive]);
-  const eligible=gameState==='PLAYING' && !wild && !visit && !platformPaused && !showPots && !showCollection && !showShare && !showLeaderboard && !adPreview.active;
-  useEffect(()=>{
-    if(eligible && pending)transactGarden(todayKey);
-  },[eligible,pending,todayKey]);
-  const lastRain=useRef(progress.powerUps.rain);
-  useEffect(()=>{
-    const depleted=lastRain.current>0 && !progress.powerUps.rain;
-    lastRain.current=progress.powerUps.rain;
-    if(!eligible)return;
-    if(landed){
-      const cancel=flight(null,'.play-hud .enter-pot','.play-dock-btn',false);
-      const timer=setTimeout(()=>setLanded(0),1450);
-      return ()=>{cancel();clearTimeout(timer);setLanded(0)};
-    }
-    if(depleted && freeRain && !hud.isDanger)return flight(null,'.play-dock-btn','.play-hud .enter-pot',false);
-  },[landed,eligible,progress.powerUps.rain]);
-
+  // Honor unspent pollen from older saves once, without reintroducing the garden.
+  useEffect(() => {
+    if ((progress.pollen ?? 0) >= 3 && !wild) transactGarden(todayKey);
+  }, [progress.pollen, wild, todayKey]);
 
   useEffect(() => {
     setProgress(p => checkIn(p,todayKey));
@@ -310,11 +270,14 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   }, [wild]);
 
   useEffect(() => {
-    soundEngine.setSettings(progress.soundEnabled, progress.hapticsEnabled);
+    soundEngine.setSettings(progress.soundEnabled, progress.hapticsEnabled, progress.soundVolume);
     saveProgress(progress);
   }, [progress]);
 
-  // Playgama platform audio/pause state and real background music (Playgama build only).
+  const music = wild ? 'wild' : adventure?.id ?? (gameState==='TITLE_MENU' ? 'classic' : mode);
+  useEffect(()=>{soundEngine.theme(music)},[music]);
+  useEffect(()=>{soundEngine.setPause('pot', !wild && gameState==='PAUSED')},[wild,gameState]);
+
   useEffect(() => {
     if (!playgamaActive) return;
     soundEngine.setPlatformAudioEnabled(playgama.audioEnabled);
@@ -322,36 +285,22 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
     soundEngine.startMusic();
   }, [playgamaActive, playgama.audioEnabled, playgama.paused]);
 
-  useEffect(() => {
-    if (!playgamaActive) return;
-    // Autoplay policies: unlock/resume the BGM on the first user interaction.
-    const unlock = () => soundEngine.startMusic();
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock);
-    window.addEventListener('touchstart', unlock, { passive: true });
-    return () => {
-      window.removeEventListener('pointerdown', unlock);
-      window.removeEventListener('keydown', unlock);
-      window.removeEventListener('touchstart', unlock);
-    };
-  }, [playgamaActive]);
-
   // Any modal, ad break, or platform pause freezes the garden so nothing moves behind overlays.
   const gardenOverlayOpen =
-    wild || !!visit || showCollection || showPots || showShare || showLeaderboard || adPreview.active;
+    wild || !!adventure || showCollection || showPots || showShare || showLeaderboard || adPreview.active;
   const gameFrozen = gardenOverlayOpen || platformPaused;
 
   // Signal active gameplay to the portal SDK
   useEffect(() => {
     if(wild)return;
     const isActivelyPlaying = gameState === 'PLAYING' &&
-      (!gameFrozen || (!!visit && !platformPaused && !adPreview.active));
+      (!gameFrozen || ((!!adventure) && !platformPaused && !adPreview.active));
     if (isActivelyPlaying) {
       portalAds.gameplayStart();
     } else {
       portalAds.gameplayStop();
     }
-  }, [gameState, gameFrozen, visit, platformPaused, adPreview.active,wild]);
+  }, [gameState, gameFrozen, adventure, platformPaused, adPreview.active,wild]);
 
   // Keyboard pause/resume: P or Escape toggles pause during a run.
   // (Open modals handle their own Escape key and mark the event as handled.)
@@ -395,6 +344,27 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
     () => POT_SKINS.find((s) => s.id === progress.selectedSkin) || POT_SKINS[0],
     [progress.selectedSkin]
   );
+
+  function startAdventure(event: Interlude) {
+    setPeek(null);
+    setTrailNotice('');
+    setAdventure({ ...event, species: progress.unlockedStages.slice() });
+  }
+
+  function finishAdventure(result: Result = 'skip', repair?: Outcome) {
+    if (!adventure) return;
+    const { id } = adventure;
+    setAdventure(null);
+    if (repair) canvasRef.current?.repairPot(repair);
+    if (id !== 'four' && result === 'success') {
+      const prize = { chase: 'rain', pond: 'bee', glow: 'sunshine' } as const;
+      const key = prize[id];
+      setProgress(p => ({ ...p, powerUps: { ...p.powerUps, [key]: p.powerUps[key] + 1 } }));
+      setTrailNotice('+1 ' + key[0].toUpperCase() + key.slice(1) + ' saved for your pot');
+      requestAnimationFrame(() => gardenPulse(document.querySelector('[data-item="' + key + '"]')));
+    }
+    focusBoard();
+  }
 
   // Keep one live Matter world per puzzle mode. Only numeric records persist on reload.
   const parked=useRef(new Map<LeaderboardMode,{restore:()=>void;day:string;coins:number;second:boolean;claimed:boolean;teach:boolean}>());
@@ -462,23 +432,14 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       setReward(0);
       setGuided(teach);
       canvasRef.current?.resetRun(targetMode, teach);
+      soundEngine.startRound(targetMode);
       setGameState('PLAYING');
     },
     [adsAvailable, progress.adsRemoved, progress.gameOversSinceAd, todayKey]
   );
 
-  const origin=useRef(new Map<number,{x:number;y:number}>());
-  useEffect(()=>{
-    if(!eligible||newBloom===undefined)return;
-    const point=origin.current.get(newBloom);
-    const board=document.querySelector('.playfield-frame canvas[aria-label]')?.getBoundingClientRect();
-    if(!point||!board)return;
-    origin.current.clear();
-    return flight(newBloom,{x:board.x+board.width*point.x/420,y:board.y+board.height*point.y/600},'.play-hud .enter-pot',hud.isDanger);
-  },[newBloom,eligible,mode]);
   const handleFlowerDiscovered = useCallback(
-    (stage:number,isNewMerge:boolean,coinsEarned:number,powerUp=false,point?:{x:number;y:number})=>{
-      if(point&&!progressRef.current.unlockedStages.includes(stage))origin.current.set(stage,point);
+    (stage:number,isNewMerge:boolean,coinsEarned:number,powerUp=false)=>{
       const matched = isNewMerge && !powerUp;
       const day = getTodayDateKey();
       if (matched || powerUp) setGuided(false);
@@ -513,7 +474,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
         return {
           ...prev,
           unlockedStages,
-          unseen:alreadyUnlocked?prev.unseen:[...(prev.unseen||[]),stage],
           highestStage: Math.max(prev.highestStage, stage),
           totalMerges: prev.totalMerges + (matched ? 1 : 0),
           mission: { day, count },
@@ -763,8 +723,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
     : hud.dropCount === 5 ? 'Keep blooms below the dotted line'
     : mode === 'classic' && hud.mergesThisRun < 3
       ? `${hud.mergesThisRun}/3 merges · Match identical blooms`
-    : mode === 'classic' && hud.mergesThisRun === 3 ? '3/3 complete! Visit My garden'
-    : hud.dropCount < 16 && freeRain && hud.mergesThisRun > 3 ? 'My garden · ' + gardenGoal : '';
+    : '';
   const mergesLeft = nextMission ? nextMission.goal - count : 0;
   const replayGoal = nextMission
     ? mergesLeft + ' more ' + (mergesLeft === 1 ? 'merge' : 'merges') + ' for +' + nextMission.bonus + ' coins'
@@ -774,9 +733,15 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
     : 'Daily goals complete!';
 
   return (
-    <>
+    <VolumeContext.Provider value={{
+      enabled:progress.soundEnabled,volume:progress.soundVolume??80,
+      change:(enabled,volume)=>{
+        soundEngine.setSettings(enabled,progress.hapticsEnabled,volume);
+        setProgress(p=>({...p,soundEnabled:enabled,soundVolume:volume}));
+      }
+    }}>
     <div
-      inert={wild || !!visit || adPreview.active || platformPaused}
+      inert={wild || !!adventure || adPreview.active || platformPaused}
       className="safe-area-page min-h-screen flex flex-col"
       style={{display:wild?"none":undefined,
         background: `linear-gradient(180deg, ${activeSkin.backdropTop} 0%, ${activeSkin.backdropBottom} 100%)`,
@@ -849,13 +814,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                 <Pause size={17} />
               </button>
             )}
-            {!playgamaActive && (hasGardenMusic() || gameState!=='TITLE_MENU') && (
-              <button type="button" className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/80"
-                aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
-                onClick={() => setProgress(prev => ({ ...prev, soundEnabled: !prev.soundEnabled }))}>
-                {progress.soundEnabled ? <Volume2 size={17} /> : <VolumeX size={17} />}
-              </button>
-            )}
+            {!playgamaActive && <VolumeControl />}
             {playgamaActive && (
               <>
                 {gameState === 'PLAYING' && (
@@ -868,20 +827,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                     <Pause className="h-4 w-4" />
                   </button>
                 )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-                  }
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
-                  aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
-                >
-                  {progress.soundEnabled ? (
-                    <Volume2 className="h-4 w-4" />
-                  ) : (
-                    <VolumeX className="h-4 w-4 text-[#4A3550]/45" />
-                  )}
-                </button>
+                <VolumeControl />
               </>
             )}
             <button
@@ -912,19 +858,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
             </div>
 
             <div className="coin-total" title="Blossom Coins"><Coins size={15} aria-label="Blossom Coins"/>{progress.coins.toLocaleString()}</div>
-            {gameState==='PLAYING' && !activePowerUp && (
-              <button type="button" className="enter-pot" onPointerEnter={warmGarden} onFocus={warmGarden} aria-label="My garden · Explore Beyond the Pot in 3D"
-                onClick={openGarden}>
-                <svg width="21" height="21" viewBox="0 0 32 32" aria-hidden="true">
-                  <path d="M16 18C-4 15 3-6 16 14C29-6 36 15 16 18" fill="#ff9ac0" stroke="#95466b" strokeWidth="1.4"/>
-                  <path d="M16 17C-1 15 10 34 16 20C22 34 33 15 16 17" fill="#ffd467" stroke="#95466b" strokeWidth="1.4"/>
-                  <path d="M16 22V13L12 8M16 13L20 8" stroke="#573750" strokeWidth="2" strokeLinecap="round" fill="none"/>
-                </svg>My garden
-                <small className="species-count">{progress.unlockedStages.length}/11</small>
-                {newBloom!==undefined && <i className="bud-alert"><FlowerThumbnail stage={newBloom} size={25}/>{landmark&&<b title={landmark.name}><Sparkles size={13} color="#94570d" fill="#ffda56"/></b>}</i>}
-                {progress.powerUps.rain===0 && freeRain && <CloudRain className="rain-hint" size={19}/>}
-              </button>
-            )}
             <div className="play-hud-best">
               <div className="text-[11px] font-semibold text-[#4A3550]/60">
                 {mode === 'daily' ? 'Daily Best' : 'Best'}
@@ -976,6 +909,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
               mode={mode}
               skin={activeSkin}
               paused={gameFrozen}
+              onAdventure={startAdventure}
               activePowerUp={activePowerUp}
               onCancelPowerUp={() => setActivePowerUp(null)}
               onConsumePowerUp={handleConsumePowerUp}
@@ -997,7 +931,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                     Make 3 merges
                   </h1>
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
-                    Tap to drop. Match two of a kind to grow the Golden Lotus.
+                    Tap to drop. Match pairs to grow the Golden Lotus. Keep merging to discover surprise games.
                   </p>
                   <p className={`title-kbd-hint mt-1.5 text-[11px] font-semibold text-[#4A3550]/60 ${playgamaTouch ? 'hidden' : 'hidden sm:block'}`}>
                     Today · {goalText}
@@ -1025,7 +959,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                     </button>
                   </div>
 
-                  <button type="button" className="enter-pot visit-title" onPointerEnter={warmGarden} onFocus={warmGarden} onClick={openGarden}><span className="mini-bed">{progress.unlockedStages.slice(-3).map(stage=><FlowerThumbnail key={stage} stage={stage} size={21}/>)}</span>My 3D garden · {gardenGoal}</button>
                   <div className="title-links mt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-[#4A3550]/70 sm:mt-6">
                     <button
                       type="button"
@@ -1236,7 +1169,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                   } disabled:opacity-50`}
                   title={POWER_UP_META[key].instruction}
                 >
-                  {landed>0 && key==='rain' && <span className="rain-credit" role="status">+{landed}</span>}
                   <div className="play-dock-body flex min-w-0 flex-col items-center gap-1 sm:flex-row sm:gap-2">
                     <div
                       className={`play-dock-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-xl sm:h-8 sm:w-8 ${
@@ -1316,32 +1248,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
                     : `Active pot: ${activeSkin.name}`}
                 </p>
               </div>
-              <div className="hidden lg:flex items-center gap-1.5">
-                {gameState === 'PLAYING' && (
-                  <button
-                    type="button"
-                    onClick={() => { portalAds.manualPause(); setGameState('PAUSED'); }}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
-                    aria-label="Pause game"
-                  >
-                    <Pause className="h-4 w-4" />
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
-                  }
-                  className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#4A3550]/10 bg-white text-[#4A3550] hover:bg-[#FFF1E6]"
-                  aria-label={progress.soundEnabled ? 'Mute sound' : 'Enable sound'}
-                >
-                  {progress.soundEnabled ? (
-                    <Volume2 className="h-4 w-4" />
-                  ) : (
-                    <VolumeX className="h-4 w-4 text-[#4A3550]/45" />
-                  )}
-                </button>
-              </div>
             </div>
 
             <div className="mt-4 grid grid-cols-3 gap-2 border-t border-[#4A3550]/10 pt-4 text-center">
@@ -1419,7 +1325,6 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       />
 
       <PotSkinsModal
-        gardenReward={freeRain && progress.powerUps.rain===0 && !activePowerUp ? ()=>{setShowPots(false);setSupply(undefined);openGarden(true)}:undefined}
         supply={supply}
         open={showPots}
         todayKey={todayKey}
@@ -1453,9 +1358,18 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       />
 
     </div>
-    {visitedWild && <div hidden={!wild}><WildGarden visible={wild} onExit={()=>{setProgress(p=>({...p,soundEnabled:loadProgress().soundEnabled}));onReturn();focusBoard()}}/></div>}
-    {visit && <Beyond onSeen={seen} key={todayKey} trail={trailFor(progress,todayKey)} wallet={balance(progress)} onDiscovery={onDiscovery} visit={visit} skin={activeSkin} paused={platformPaused || adPreview.active} leave={leavePot} />}
+    {visitedWild && <div hidden={!wild}><WildGarden visible={wild} onExit={()=>{onReturn();focusBoard()}}/></div>}
+    {adventure && (adventure.id === 'four'
+      ? <FourInBloom source={adventure.source} paused={platformPaused || adPreview.active}
+          beeReady={progress.fourWonOn!==todayKey} reward={()=>transactGarden(getTodayDateKey(),'four')}
+          finish={()=>finishAdventure()} />
+      : adventure.id === 'chase'
+        ? <RootChase source={adventure.source} species={adventure.species} skin={activeSkin}
+            shield={adventure.bonus} paused={platformPaused || adPreview.active}
+            finish={outcome=>finishAdventure(outcome==='mended'?'success':outcome==='skipped'?'skip':'miss',outcome)} />
+        : <GardenGame id={adventure.id} source={adventure.source} shield={adventure.bonus}
+            paused={platformPaused || adPreview.active} finish={finishAdventure} />)}
     <AdBreakOverlay preview={adPreview} />
-    </>
+    </VolumeContext.Provider>
   );
 }

@@ -28,6 +28,7 @@ export const DEFAULT_PROGRESS: PlayerProgress = {
   dailyBestByDate: {},
   dailyCompletedDates: [],
   soundEnabled: true,
+  soundVolume: 80,
   hapticsEnabled: true,
   adsRemoved: false,
   gameOversSinceAd: 0,
@@ -77,6 +78,7 @@ export function loadProgress(): PlayerProgress {
     return {
       ...DEFAULT_PROGRESS,
       ...parsed,
+      soundVolume: typeof parsed.soundVolume === 'number' && parsed.soundVolume >= 1 && parsed.soundVolume <= 100 ? Math.round(parsed.soundVolume) : 80,
       powerUps: {
         ...DEFAULT_PROGRESS.powerUps,
         ...(parsed.powerUps || {}),
@@ -108,17 +110,25 @@ function makeFreshPlayerId(): string {
   return sanitizePlayerId('');
 }
 
+// Only merge fields owned by the garden. A second tab may have an active pot.
+export function withGardenRewards(p: PlayerProgress, fresh: PlayerProgress): PlayerProgress {
+  return {
+    ...p, pollen: fresh.pollen, rewardRevision: fresh.rewardRevision,
+    fourWonOn: fresh.fourWonOn,
+    powerUps: { ...p.powerUps, rain: fresh.powerUps.rain, bee: fresh.powerUps.bee },
+  };
+}
+
 export function saveProgress(progress: PlayerProgress): void {
   if (typeof window === 'undefined') return;
   try {
-    // Do not overwrite a newer watering transaction from another tab.
+    // Do not overwrite a newer garden transaction from another tab.
     if(!isPlaygamaMode()){
       const raw=localStorage.getItem(STORAGE_KEY);
       if(raw){
         const saved=JSON.parse(raw) as PlayerProgress;
         if((saved.rewardRevision??0)>(progress.rewardRevision??0)){
-          progress={...progress,trail:saved.trail,pollen:saved.pollen,rewardRevision:saved.rewardRevision,
-            powerUps:{...progress.powerUps,rain:saved.powerUps.rain}};
+          progress=withGardenRewards(progress, saved);
         }
       }
     }

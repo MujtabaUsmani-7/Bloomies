@@ -1,8 +1,12 @@
+import { Interludes, type Challenge, type Interlude } from '../beyond/interludes';
+import { drawCracks } from '../game/cracks';
+import type { Outcome } from '../beyond/chase';
 import {readiness} from '../game/ready';
 import { drawShower, type Shower } from '../game/shower';
 import { roundedPath } from '../game/roundedPath';
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import Matter from 'matter-js';
+import { rollingBloom, inheritRoll, settleBlooms } from '../game/roll';
 import {
   COMBO_WINDOW_MS,
   DANGER_LINE_Y,
@@ -57,7 +61,7 @@ interface FloatingCallout {
 }
 
 export interface BloomiesCanvasHandle {
-  visit: () => DOMRect;
+  repairPot: (outcome: Outcome) => void;
   park: () => () => void;
   resetRun: (mode: GameMode, tutorial?: boolean) => void;
   applyRain: () => boolean;
@@ -70,11 +74,12 @@ interface BloomiesCanvasProps {
   skin: PotSkinDef;
   /** Freezes physics, timers and input without changing the visible game state (used while modals/ads are open). */
   paused?: boolean;
+  onAdventure: (event: Interlude) => void;
   activePowerUp: PowerUpType | null;
   onCancelPowerUp: () => void;
   onConsumePowerUp: (type: PowerUpType) => void;
   onHudUpdate: (hud: HudSnapshot) => void;
-  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp?: boolean,origin?:{x:number;y:number}) => void;
+  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp?: boolean) => void;
   onGameOver: (finalHud: HudSnapshot) => void;
 }
 
@@ -85,6 +90,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       mode,
       skin,
       paused = false,
+      onAdventure,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -102,6 +108,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       mode,
       skin,
       paused,
+      onAdventure,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -114,6 +121,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       mode,
       skin,
       paused,
+      onAdventure,
       activePowerUp,
       onCancelPowerUp,
       onConsumePowerUp,
@@ -140,6 +148,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       lastMergeAt: number;
       highestStage: number;
       mergesThisRun: number;
+      events: Interludes;
       dangerSeconds: number;
       shakeIntensity: number;
       selectedBeeBodyId: number | null;
@@ -204,10 +213,10 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
     const createFlowerBody = (stage: number, x: number, y: number, isMergedSpawn = false): FlowerEntity => {
       const def = FLOWER_STAGES[stage] || FLOWER_STAGES[0];
-      const body = Matter.Bodies.circle(x, y, def.radius, {
-        restitution: 0.32,
-        friction: 0.26,
-        frictionAir: 0.008,
+      const body = rollingBloom(x, y, def.radius, {
+        restitution: 0.255,
+        friction: 0.17,
+        frictionAir: 0.006,
         density: 0.0018 + stage * 0.00018,
         label: `flower_${stage}`,
       });
@@ -310,35 +319,20 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           const fa = sim.flowers.get(pair.bodyA.id);
           const fb = sim.flowers.get(pair.bodyB.id);
 
-          if (fa && fb) {
-            if (!fa.merging && !fb.merging && fa.stage === fb.stage) {
-              fa.merging = true;
-              fb.merging = true;
-              sim.pendingMerges.push([pair.bodyA.id, pair.bodyB.id]);
-            } else {
-              // Gentle squishy bounce on touch
-              const relSpeed = Math.hypot(
-                pair.bodyA.velocity.x - pair.bodyB.velocity.x,
-                pair.bodyA.velocity.y - pair.bodyB.velocity.y
-              );
-              if (relSpeed > 1.2) {
-                const amt = Math.min(0.14, relSpeed * 0.025);
-                fa.squishX = Math.max(0.84, fa.squishX - amt);
-                fa.squishY = Math.min(1.16, fa.squishY + amt);
-                fb.squishX = Math.max(0.84, fb.squishX - amt);
-                fb.squishY = Math.min(1.16, fb.squishY + amt);
-              }
-            }
-          } else if (fa || fb) {
-            const ent = fa || fb;
-            if (ent) {
-              const spd = Math.hypot(ent.body.velocity.x, ent.body.velocity.y);
-              if (spd > 1.8) {
-                const amt = Math.min(0.16, spd * 0.022);
-                ent.squishX = Math.min(1.18, ent.squishX + amt);
-                ent.squishY = Math.max(0.82, ent.squishY - amt);
-              }
-            }
+          if (fa && fb && !fa.merging && !fb.merging && fa.stage === fb.stage) {
+            fa.merging = fb.merging = true;
+            sim.pendingMerges.push([pair.bodyA.id, pair.bodyB.id]);
+            continue;
+          }
+          // Only compress along an impact, never from sliding past a wall.
+          const n = pair.collision.normal;
+          const speed = Math.abs(Matter.Vector.dot(Matter.Vector.sub(pair.bodyA.velocity, pair.bodyB.velocity), n));
+          if (speed < 1.4) continue;
+          const squash = (n.y * n.y - n.x * n.x) * Math.min(0.17, speed * 0.016);
+          for (const ent of [fa, fb]) {
+            if (!ent) continue;
+            ent.squishX = 1 + squash;
+            ent.squishY = 1 - squash;
           }
         }
       });
@@ -361,6 +355,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         lastMergeAt: -Infinity,
         highestStage: 0,
         mergesThisRun: 0,
+        // Only the Daily flower queue is date-seeded. Every pot gets a new shuffle.
+        events: new Interludes(),
         dangerSeconds: 0,
         shakeIntensity: 0,
         selectedBeeBodyId: null,
@@ -371,6 +367,13 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
       pushHud();
     };
+
+    function warmChallenge(id: Challenge) {
+      soundEngine.warm(id);
+      if (id === 'four') return;
+      const load = id === 'chase' ? import('../beyond/rootRun') : import('../beyond/waterways');
+      void load.catch(() => {});
+    }
 
     const swapping=useRef(new Map<number,{x:number;y:number;at:number}>());
     const denied=useRef(-Infinity);
@@ -431,7 +434,11 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       const clampedY = Math.min(PLAYFIELD_HEIGHT - POT_WALL_THICKNESS - nextDef.radius - 4, midY);
 
       const merged = createFlowerBody(nextStage, clampedX, clampedY, true);
-      Matter.Body.setVelocity(merged.body, { x: 0, y: -1.8 });
+      inheritRoll(merged.body, fa.body, fb.body);
+      Matter.Body.setVelocity(merged.body, {
+        x: Math.max(-2.5, Math.min(2.5, (fa.body.velocity.x + fb.body.velocity.x) * 0.32)),
+        y: -1.8,
+      });
       Matter.World.add(sim.engine.world, merged.body);
       sim.flowers.set(merged.body.id, merged);
 
@@ -472,12 +479,14 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
       soundEngine.playMerge(nextStage, sim.combo);
       const coinsEarned = nextStage >= 5 ? 3 : nextStage >= 3 ? 1 : 0;
-      propsRef.current.onFlowerDiscovered(nextStage, true, coinsEarned,false,{x:clampedX,y:clampedY});
+      propsRef.current.onFlowerDiscovered(nextStage, true, coinsEarned);
       pushHud();
     };
 
     useImperativeHandle(ref, () => ({
-      visit: () => canvasRef.current!.getBoundingClientRect(),
+      repairPot(outcome) {
+        if (simRef.current) simRef.current.events.repair = outcome;
+      },
       park() {
         const board=simRef.current;
         const parkedAt=performance.now();
@@ -591,14 +600,19 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       let rafId = 0;
       let lastTime = performance.now();
       let hudAccumulator = 0;
+      const step = 1000 / 60;
+      let remainder = 0;
 
       let frozenFrame = false;
       let pausedBoard:typeof simRef.current=null;
       let pausedAt=0;
       let pressure=0;
+      let previousCracks=0;
       const tick = (now: number) => {
         rafId = requestAnimationFrame(tick);
-        const dtMs = Math.min(32, now - lastTime);
+        // Keep active play time independent of the physics catch-up cap on slower phones.
+        const elapsedMs = Math.max(0, now - lastTime);
+        const dtMs = Math.min(50, elapsedMs);
         lastTime = now;
 
         const sim = simRef.current;
@@ -639,13 +653,15 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         // Step physics only while PLAYING and not covered by a modal / ad break
         if (!runActive) soundEngine.setPressure(0);
         if (runActive && !sim.gameOverTriggered && now>=freezeUntil.current) {
-          Matter.Engine.update(sim.engine, dtMs);
-
-          // Resolve queued merges outside Matter step
-          if (sim.pendingMerges.length > 0) {
-            const batch = sim.pendingMerges.splice(0, sim.pendingMerges.length);
-            for (const [idA, idB] of batch) {
-              performMerge(idA, idB);
+          // Solve at a stable rate on 30/60/120 Hz screens. Remove merged
+          // pairs between steps so they cannot hit their neighbours twice.
+          remainder += Math.max(0, dtMs);
+          while (remainder >= step) {
+            remainder -= step;
+            Matter.Engine.update(sim.engine, step);
+            settleBlooms(sim.engine, step);
+            if (sim.pendingMerges.length) {
+              for (const [idA, idB] of sim.pendingMerges.splice(0)) performMerge(idA, idB);
             }
           }
 
@@ -690,6 +706,15 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             }
           } else {
             sim.dangerSeconds = Math.max(0, sim.dangerSeconds - (dtMs / 1000) * 1.8);
+          }
+        }
+
+        if (runActive && !sim.gameOverTriggered && !document.hidden) {
+          const next = sim.events.advance(Math.min(120, elapsedMs) / 1000, sim,
+            !!curPowerUp || sim.dangerSeconds > 0 || sim.showers.length > 0, warmChallenge);
+          if (next) {
+            pushHud();
+            propsRef.current.onAdventure({ ...next, source: canvas });
           }
         }
 
@@ -789,9 +814,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.restore();
 
           // Waiting flower bobbing gently at dropper
-          const canDrop = now - sim.lastDropAt >= 600;
+          const canDrop = !sim.events.hold && now - sim.lastDropAt >= 600;
           ctx.save();
-          readiness(ctx,clampedAimX,DROPPER_Y,dropDef.radius,now-sim.lastDropAt,600,now-denied.current);
+          if (!sim.events.hold) readiness(ctx,clampedAimX,DROPPER_Y,dropDef.radius,now-sim.lastDropAt,600,now-denied.current);
           ctx.globalAlpha = canDrop ? 1 : 0.45;
           drawFlower(ctx, sim.currentStage, clampedAimX, DROPPER_Y, dropDef.radius, 0, 1, 1, now, false);
           ctx.restore();
@@ -844,6 +869,10 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           }
         });
 
+        if (sim.events.cracks > previousCracks && !sim.events.repair && runActive)
+          soundEngine.cue('flake',.3,.98 - .06*sim.events.cracks);
+        previousCracks = sim.events.cracks;
+        drawCracks(ctx, sim.events.cracks, sim.events.repair, prefersReducedMotion ? 0 : now);
         for (let i=sim.showers.length-1;i>=0;i--){
           const shower=sim.showers[i];
           if(runActive) shower.age+=dtMs;
@@ -974,7 +1003,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
     const dropCurrentFlower = (targetX: number) => {
       const sim = simRef.current;
-      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
+      if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.events.hold || sim.gameOverTriggered) return;
 
       const now = performance.now();
       if (now - sim.lastDropAt < 600){denied.current=now;return;}
@@ -993,7 +1022,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       sim.aimX = clampedX;
 
       soundEngine.playDrop();
-      propsRef.current.onFlowerDiscovered(sim.currentStage, false, 0,false,{x:clampedX,y:DROPPER_Y});
+      propsRef.current.onFlowerDiscovered(sim.currentStage, false, 0);
 
       sim.currentStage = sim.queuedStage;
       sim.queuedStage = propsRef.current.mode === 'daily'
@@ -1108,7 +1137,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             maxLife: 1000,
           });
           soundEngine.playPowerUp('sunshine');
-          propsRef.current.onFlowerDiscovered(nextStage, true, 2, true,{x:px,y:py});
+          propsRef.current.onFlowerDiscovered(nextStage, true, 2, true);
           propsRef.current.onConsumePowerUp('sunshine');
           pushHud();
         }else miss();

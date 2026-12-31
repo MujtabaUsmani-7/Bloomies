@@ -61,10 +61,9 @@ export interface LeaderboardEntry extends ScoreRecord {
 }
 
 export interface PlayerProgress {
+  fourWonOn?:string;
   pollen?:number;
   rewardRevision?:number;
-  unseen?:number[];
-  trail?: import('../beyond/quests').Trail;
   login?: {date:string; streak:number};
   mission?: { day: string; count: number };
   bestScore: number;
@@ -81,6 +80,7 @@ export interface PlayerProgress {
   dailyBestByDate: Record<string, number>;
   dailyCompletedDates: string[];
   soundEnabled: boolean;
+  soundVolume?: number;
   hapticsEnabled: boolean;
   adsRemoved: boolean;
   gameOversSinceAd: number;

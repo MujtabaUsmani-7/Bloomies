@@ -3,14 +3,13 @@ import { isSpecial, reward, season } from '../game/season';
 import { formatReadableDate } from '../game/daily';
 
 import { PotPreview } from './GardenScene';
-import { CloudRain, Check, Coins, Sparkles, X } from 'lucide-react';
+import { Check, Coins, Sparkles, X } from 'lucide-react';
 import { POT_SKINS, POWER_UP_META } from '../game/flowers';
 import { PlayerProgress, PotSkinId, PowerUpType } from '../game/types';
 import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface PotSkinsModalProps {
   todayKey: string;
-  gardenReward?:()=>void;
   supply?: PowerUpType;
   open: boolean;
   progress: PlayerProgress;
@@ -24,7 +23,7 @@ interface PotSkinsModalProps {
 }
 
 export function PotSkinsModal({
-  todayKey, open, supply,gardenReward,
+  todayKey, open, supply,
   progress,
   onSelectSkin,
   onBuySkin,
@@ -204,7 +203,6 @@ export function PotSkinsModal({
                       <Coins className="h-3.5 w-3.5" />
                       Add +1 · {meta.cost}
                     </button>
-                    {key==='rain'&&gardenReward&&<button className="garden-route" onClick={gardenReward}><CloudRain size={16}/> My garden</button>}
                   </div>
                 );
               })}

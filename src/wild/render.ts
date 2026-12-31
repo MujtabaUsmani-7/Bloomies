@@ -21,19 +21,19 @@ function flower(c:Context,x:number,y:number,r:number,stage:number,angle:number,t
   }
   if(hybrid){
     const bomb=hybrid.hybridType==='Thorn Bomb',fan=hybrid.hybridType==='Spinner Fan';
-    if(fan)c.rotate(time/130);
+    c.save();c.rotate(angle+(fan?time/130:0));
     if(bomb)oval(c,0,0,r+5+4*Math.sin(time/65),time-hybrid.spawnTime>W.arm?'#ff537c99':'#ff996644');
     for(let i=0;i<8;i++){
       c.rotate(Math.PI/4);
       oval(c,0,-18,bomb?3:9,bomb?'#68204c':fan?'#138b99':'#33906b',13,fan?.45:0);
       if(fan)oval(c,0,-18,5,'#88f7df',10,.45);
     }
+    c.restore();
     const face=c.createRadialGradient(-5,-9,1,0,0,22);
     face.addColorStop(0,bomb?'#ef6896':'#ffaaa1');
     face.addColorStop(1,bomb?'#93255c':'#f14d57');
     oval(c,0,0,fan?12:22,fan?'#ffcc5c':face);
     if(fan){
-      c.rotate(-time/130);
       for(const x of [-4,4])oval(c,x,-2,1.6,'#41203e');
       c.strokeStyle='#41203e';c.lineWidth=1.6;c.beginPath();c.arc(0,1,3,.35,Math.PI-.35);c.stroke();
     }
@@ -42,7 +42,9 @@ function flower(c:Context,x:number,y:number,r:number,stage:number,angle:number,t
       for(const d of [-1,1]){oval(c,d*8,-7,5,'white');oval(c,d*8,-6,3,'#361c39');oval(c,d*8-1,-7,1,'white');oval(c,d*16,0,3,'#ffacac',2)}
     }
   }else if(traits.curse){
+    c.save();c.rotate(angle);
     for(let i=0;i<8;i++){c.rotate(Math.PI/4);oval(c,0,-r*.53,r*.49,'#41203e')}
+    c.restore();
     oval(c,0,0,r*.6,'#833b72');oval(c,0,0,r*.43,'#29152f');
     for(const d of [-1,1])oval(c,d*r*.19,0,r*.1,'#fbcdeb',r*.17,d*.4);
   }else{

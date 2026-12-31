@@ -1,212 +1,274 @@
 import { isPlaygamaBuild } from './playgama';
 
-type FileSfxName = 'drop' | 'merge' | 'golden' | 'powerup' | 'gameover' | 'click';
+import { cues } from './cues';
+import type { Challenge } from '../beyond/interludes';
 
-interface FileSfxDef {
-  file: string;
-  volume: number;
-  voices: number;
-}
-
-const FILE_SFX: Record<FileSfxName, FileSfxDef> = {
-  drop: { file: 'sfx-drop.mp3', volume: 0.6, voices: 3 },
-  merge: { file: 'sfx-merge.mp3', volume: 0.75, voices: 4 },
-  golden: { file: 'sfx-golden.mp3', volume: 0.75, voices: 2 },
-  powerup: { file: 'sfx-powerup.mp3', volume: 0.7, voices: 2 },
-  gameover: { file: 'sfx-gameover.mp3', volume: 0.7, voices: 1 },
-  click: { file: 'sfx-click.mp3', volume: 0.45, voices: 2 },
+type Theme = 'classic' | 'daily' | 'wild' | Challenge;
+type Cue = keyof typeof cues;
+type Playing = { theme: Theme; source: AudioBufferSourceNode; gain: GainNode; start: number };
+const entrance = { four: 'scatter', chase: 'burrow', pond: 'tide', glow: 'twilight' } as const;
+const levels = {
+  classic: 0.49,
+  daily: 0.48,
+  wild: 0.47,
+  four: 0.46,
+  chase: 0.52,
+  glow: 0.39,
+  pond: 0.49,
 };
-
-interface SfxPool {
-  els: HTMLAudioElement[];
-  next: number;
-  volume: number;
-}
-
-export function hasGardenMusic() {
-  return typeof document !== 'undefined' && document.documentElement?.dataset?.music === 'garden';
-}
+const files = { drop: 0.6, merge: 0.75, golden: 0.75, powerup: 0.7, gameover: 0.7, click: 0.45 };
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private master!: GainNode;
   private enabled = true;
+  private volume = 0.8;
   private adMuted = false;
   private hapticsEnabled = true;
-
-  // Shared music loop; only Playgama uses recorded effects.
-  private fileAudioReady = false;
-  private bgm: HTMLAudioElement | null = null;
-  private sfxPools: Partial<Record<FileSfxName, SfxPool>> = {};
-  private musicStarted = false;
   private platformAudioEnabled = true;
   private platformPaused = false;
   private documentHidden = false;
+  private paused = new Set<string>();
+  private unlocked = false;
+  private buffers = new Map<string, AudioBuffer>();
+  private pending = new Map<string, Promise<AudioBuffer | null>>();
+  private playing?: Playing;
+  private target: Theme = 'classic';
+  private offsets = new Map<Theme, number>();
+  private pressure = 1;
+  private voices = new Set<AudioBufferSourceNode>();
+  private lastPaddle = -Infinity;
+  private warmed?: Theme;
 
   constructor() {
-    // iOS Safari can interrupt the AudioContext (phone call, backgrounding, app switch).
-    // Resuming from a user gesture (touchend/click) restores sound on the next interaction.
-    if (typeof document !== 'undefined') {
-      this.documentHidden = document.visibilityState === 'hidden';
-      const resumeOnGesture = () => {
-        if (hasGardenMusic()) this.startMusic();
-        const ctx = this.ctx;
-        if (!ctx || this.adMuted || !this.enabled) return;
-        const state = ctx.state as string;
-        if (state === 'suspended' || state === 'interrupted') {
-          ctx.resume().catch(() => {});
-        }
-      };
-      document.addEventListener('keydown', resumeOnGesture);
-      document.addEventListener('touchend', resumeOnGesture, { passive: true });
-      document.addEventListener('click', resumeOnGesture, { passive: true });
-      document.addEventListener('visibilitychange', () => {
-        this.documentHidden = document.visibilityState === 'hidden';
-        this.syncMusic();
-      });
-    }
+    if (typeof document === 'undefined') return;
+    this.documentHidden = document.hidden;
+    const unlock = () => this.startMusic();
+    for (const event of ['pointerdown', 'keydown', 'touchend', 'click'])
+      document.addEventListener(event, unlock, { passive: true });
+    document.addEventListener('visibilitychange', () => {
+      this.documentHidden = document.hidden;
+      this.sync();
+    });
   }
-
-  public setSettings(soundEnabled: boolean, hapticsEnabled: boolean) {
-    this.enabled = soundEnabled;
-    this.hapticsEnabled = hapticsEnabled;
-    this.syncMusic();
+  private get audible() {
+    return (
+      this.enabled &&
+      this.platformAudioEnabled &&
+      !this.adMuted &&
+      !this.platformPaused &&
+      !this.documentHidden &&
+      !this.paused.size
+    );
   }
-
-  public setAdMuted(muted: boolean) {
-    this.adMuted = muted;
-    if (muted) this.pauseAllFileSfx();
-    if (this.ctx) {
-      if (muted && this.ctx.state === 'running') {
-        this.ctx.suspend().catch(() => {});
-      } else if (!muted && this.enabled && this.ctx.state === 'suspended') {
-        this.ctx.resume().catch(() => {});
-      }
-    }
-    this.syncMusic();
+  public setSettings(enabled: boolean, haptics: boolean, volume = 80) {
+    const change = enabled !== this.enabled || this.volume !== volume / 100;
+    this.enabled = enabled;
+    this.hapticsEnabled = haptics;
+    this.volume = volume / 100;
+    if (change) this.sync();
   }
-
-  // ---- Playgama platform audio / pause integration -------------------------
-
-  public setPlatformAudioEnabled(enabled: boolean) {
-    this.platformAudioEnabled = enabled;
-    this.syncMusic();
+  public setAdMuted(value: boolean) {
+    this.adMuted = value;
+    this.sync();
   }
-
-  public setPlatformPaused(paused: boolean) {
-    this.platformPaused = paused;
-    this.syncMusic();
+  public setPlatformAudioEnabled(value: boolean) {
+    this.platformAudioEnabled = value;
+    this.sync();
   }
-
-  /** Begin/lazily resume the shared garden music. */
+  public setPlatformPaused(value: boolean) {
+    this.platformPaused = value;
+    this.sync();
+  }
+  public setPause(owner: string, value: boolean) {
+    if (value === this.paused.has(owner)) return;
+    if (value) this.paused.add(owner);
+    else this.paused.delete(owner);
+    this.sync();
+  }
   public startMusic() {
-    if (!isPlaygamaBuild() && !hasGardenMusic()) return;
-    this.musicStarted = true;
-    this.ensureFileAudio();
-    this.syncMusic();
+    if (this.unlocked && this.ctx?.state === 'running' && this.playing?.theme === this.target)
+      return;
+    this.unlocked = true;
+    this.sync();
   }
-
-  private canPlayAudio(): boolean {
-    return this.enabled && this.platformAudioEnabled && !this.adMuted;
-  }
-
-  private ensureFileAudio(): void {
-    if (this.fileAudioReady) return;
-    if ((!isPlaygamaBuild() && !hasGardenMusic()) || typeof window === 'undefined' || typeof Audio === 'undefined') return;
-    this.fileAudioReady = true;
-    const base = './audio/';
-
-    const bgm = new Audio(`${base}bgm.mp3`);
-    bgm.loop = true;
-    bgm.preload = 'auto';
-    bgm.volume = 0.5;
-    this.bgm = bgm;
-    if (!isPlaygamaBuild()) return;
-
-    (Object.keys(FILE_SFX) as FileSfxName[]).forEach((name) => {
-      const def = FILE_SFX[name];
-      const els: HTMLAudioElement[] = [];
-      for (let i = 0; i < def.voices; i++) {
-        const el = new Audio(`${base}${def.file}`);
-        el.preload = 'auto';
-        el.volume = def.volume;
-        els.push(el);
+  private ensureContext() {
+    if (!this.audible || typeof window === 'undefined') return null;
+    if (!this.ctx) {
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!AudioCtx) return null;
+      try {
+        const ctx = new AudioCtx();
+        this.master = ctx.createGain();
+        this.master.gain.value = this.volume;
+        this.master.connect(ctx.destination);
+        this.ctx = ctx;
+      } catch {
+        return null;
       }
-      this.sfxPools[name] = { els, next: 0, volume: def.volume };
-    });
+    }
+    if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => {});
+    return this.ctx;
   }
-
-  public setPressure(amount:number) {
-    if(!this.bgm)return;
-    const rate=1+Math.round(amount*6)*.02;
-    if(this.bgm.playbackRate!==rate)this.bgm.playbackRate=rate;
+  private sync() {
+    if (!this.audible) {
+      if (this.ctx) {
+        this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.master.gain.value = 0;
+        for (const v of this.voices) v.stop();
+        this.voices.clear();
+        void this.ctx.suspend().catch(() => {});
+      }
+      return;
+    }
+    if (!this.unlocked) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.master.gain.setTargetAtTime(this.volume, ctx.currentTime, 0.013);
+    void this.load('cues');
+    if (this.warmed) void this.load(this.warmed);
+    if (isPlaygamaBuild()) for (const k of Object.keys(files)) void this.load('sfx-' + k);
+    this.switchTrack();
   }
-
-  private syncMusic(): void {
-    const bgm = this.bgm;
-    if (!bgm) return;
-    const shouldPlay =
-      this.musicStarted && this.canPlayAudio() && !this.platformPaused && !this.documentHidden;
-    if (shouldPlay) {
-      if (bgm.paused) {
-        try {
-          const p = bgm.play();
-          if (p && typeof p.catch === 'function') p.catch(() => {});
-        } catch {
-          // Autoplay policies may require a user gesture; the next gesture retries.
+  private load(key: string): Promise<AudioBuffer | null> {
+    const ctx = this.ctx;
+    if (!ctx) return Promise.resolve(null);
+    const loaded = this.buffers.get(key);
+    if (loaded) return Promise.resolve(loaded);
+    const job = this.pending.get(key);
+    if (job) return job;
+    const path = key === 'classic' ? 'bgm' : key.startsWith('sfx-') ? key : 'beyond/' + key;
+    const request = fetch(
+      (key === 'classic' && document.querySelector('script[src*="/@vite/client"]')
+        ? './playgama/audio/'
+        : './audio/') +
+        path +
+        '.mp3',
+    )
+      .then((response) => {
+        if (!response.ok) throw Error('Audio unavailable');
+        return response.arrayBuffer();
+      })
+      .then((bytes) => ctx.decodeAudioData(bytes))
+      .then((buffer) => {
+        this.buffers.set(key, buffer);
+        // Keep only the pot and the most recent two other music buffers.
+        const tracks = [...this.buffers.keys()].filter((k) => k in levels && k !== 'classic');
+        if (tracks.length > 2) {
+          const old = tracks.find((k) => k !== this.target && k !== this.warmed && k !== key);
+          if (old) this.buffers.delete(old);
+        }
+        return buffer;
+      })
+      .catch(() => null)
+      .finally(() => this.pending.delete(key));
+    this.pending.set(key, request);
+    return request;
+  }
+  public warm(id: Challenge) {
+    this.warmed = id;
+    if (this.audible && this.ctx) void this.load(id);
+  }
+  public theme(theme: Theme) {
+    if (this.target === theme) return;
+    this.target = theme;
+    this.warmed = undefined;
+    if (this.unlocked && this.audible) this.switchTrack();
+  }
+  private switchTrack() {
+    const ctx = this.ctx,
+      theme = this.target;
+    if (!ctx || this.playing?.theme === theme) return;
+    void this.load(theme).then((buffer) => {
+      if (!buffer || !this.audible || this.target !== theme || this.playing?.theme === theme)
+        return;
+      const prev = this.playing,
+        t = ctx.currentTime;
+      if (prev) {
+        const old = prev.gain.gain;
+        const currentLevel = old.value;
+        old.cancelScheduledValues(t);
+        old.setValueAtTime(currentLevel, t);
+        old.linearRampToValueAtTime(0, t + 0.48);
+        prev.source.stop(t + 0.52);
+        if (prev.theme === 'classic' || prev.theme === 'daily' || prev.theme === 'wild') {
+          this.offsets.set(
+            prev.theme,
+            ((t - prev.start) * prev.source.playbackRate.value) % prev.source.buffer!.duration,
+          );
         }
       }
-    } else if (!bgm.paused) {
-      bgm.pause();
-    }
-  }
-
-  private pauseAllFileSfx(): void {
-    if (!this.fileAudioReady) return;
-    Object.values(this.sfxPools).forEach((pool) => {
-      pool?.els.forEach((el) => {
-        if (!el.paused) el.pause();
-      });
+      const source = ctx.createBufferSource(),
+        gain = ctx.createGain();
+      source.buffer = buffer;
+      source.loop = true;
+      source.playbackRate.value = theme === 'classic' || theme === 'daily' ? this.pressure : 1;
+      source.connect(gain).connect(this.master);
+      const level = levels[theme];
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(level, t + (theme in entrance ? 1.24 : 0.65));
+      const offset = this.offsets.get(theme) ?? 0;
+      source.start(t, offset);
+      this.playing = { theme, source, gain, start: t - offset / source.playbackRate.value };
     });
   }
-
-  private playFileSfx(name: FileSfxName, pitch=1): void {
-    if (!isPlaygamaBuild()) return;
-    this.ensureFileAudio();
-    if (!this.canPlayAudio() || this.platformPaused || this.documentHidden) return;
-    const pool = this.sfxPools[name];
-    if (!pool || pool.els.length === 0) return;
-    const el = pool.els[pool.next % pool.els.length];
-    pool.next = (pool.next + 1) % pool.els.length;
-    try {
-      el.currentTime = 0;
-      el.preservesPitch=false;
-      el.playbackRate=pitch;
-      el.volume = pool.volume;
-      const p = el.play();
-      if (p && typeof p.catch === 'function') p.catch(() => {});
-    } catch {
-      // Missing file or blocked playback never breaks gameplay.
+  public setPressure(amount: number) {
+    const rate = 1 + Math.round(amount * 6) * 0.02;
+    if (rate === this.pressure) return;
+    const prev = this.playing;
+    if (prev && (prev.theme === 'classic' || prev.theme === 'daily') && this.ctx) {
+      const now = this.ctx.currentTime;
+      prev.start = now - ((now - prev.start) * this.pressure) / rate;
+      prev.source.playbackRate.value = rate;
     }
+    this.pressure = rate;
   }
-
-  // ---- Procedural audio (non-Playgama builds, unchanged) -------------------
-
-  private ensureContext(): AudioContext | null {
-    if (!this.enabled || this.adMuted) return null;
-    if (typeof window === 'undefined') return null;
-    if (!this.ctx) {
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        this.ctx = new AudioCtx();
-      }
-    }
-    if (this.ctx) {
-      const state = this.ctx.state as string;
-      if ((state === 'suspended' || state === 'interrupted') && !this.adMuted && this.enabled) {
-        this.ctx.resume().catch(() => {});
-      }
-    }
-    return this.ctx;
+  private sample(key: string, level: number, pitch: number, range?: readonly [number, number]) {
+    const ctx = this.ctx,
+      buffer = this.buffers.get(key);
+    if (!this.audible || !ctx || !buffer || this.voices.size >= 12) return false;
+    const voice = ctx.createBufferSource(),
+      gain = ctx.createGain();
+    voice.buffer = buffer;
+    voice.playbackRate.value = pitch;
+    gain.gain.value = level;
+    voice.connect(gain).connect(this.master);
+    this.voices.add(voice);
+    voice.onended = () => {
+      this.voices.delete(voice);
+      voice.disconnect();
+      gain.disconnect();
+    };
+    if (range) voice.start(0, range[0], range[1]);
+    else voice.start();
+    return true;
+  }
+  public cue(name: Cue, level = 0.55, pitch = 1) {
+    return this.sample('cues', level, pitch, cues[name]);
+  }
+  // The first Play gesture can also be the browser's audio unlock.
+  public startRound(id: 'classic' | 'daily' | 'wild') {
+    if (!this.audible) return;
+    this.startMusic();
+    const t = performance.now();
+    void this.load('cues').then(() => {
+      if (performance.now() - t > 600 || !this.audible) return;
+      if (id === 'daily') this.cue('bell', 0.32, 0.82);
+      else this.cue('leaf', id === 'wild' ? 0.5 : 0.32, id === 'wild' ? 0.84 : 1.12);
+    });
+  }
+  public enter(id: Challenge) {
+    if (!this.cue(entrance[id], id === 'four' ? 0.84 : 0.72)) this.crackPot();
+  }
+  public paddle() {
+    if (!this.ctx || this.ctx.currentTime - this.lastPaddle < 0.74) return;
+    this.lastPaddle = this.ctx.currentTime;
+    this.cue('splash', 0.37, 0.95);
+  }
+  private playFileSfx(name: keyof typeof files, pitch = 1) {
+    return this.sample('sfx-' + name, files[name], pitch);
   }
 
   public vibrate(ms: number | number[]) {
@@ -226,11 +288,34 @@ class SoundEngine {
     this.playFileSfx('click');
   }
 
-  public playDrop() {
-    if (isPlaygamaBuild()) {
-      this.playFileSfx('drop');
-      return;
+  public crackPot() {
+    if (this.cue('clay', 0.48, 0.88)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    // A dry tap followed by two little ceramic fragments rattling loose.
+    const start = ctx.currentTime;
+    for (const [delay, frequency, volume] of [
+      [0, 167, 0.13],
+      [0.063, 965, 0.043],
+      [0.088, 1463, 0.029],
+    ]) {
+      const at = start + delay;
+      const osc = ctx.createOscillator();
+      const env = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(frequency, at);
+      osc.frequency.exponentialRampToValueAtTime(frequency * (delay ? 0.91 : 0.29), at + 0.095);
+      env.gain.setValueAtTime(volume, at);
+      env.gain.exponentialRampToValueAtTime(0.0001, at + 0.14);
+      osc.connect(env).connect(this.master);
+      osc.start(at);
+      osc.stop(at + 0.15);
     }
+  }
+
+  public playDrop() {
+    if (isPlaygamaBuild() && this.playFileSfx('drop')) return;
+    this.cue('wood', 0.18, 0.83);
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -245,7 +330,7 @@ class SoundEngine {
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(this.master);
     osc.start(now);
     osc.stop(now + 0.12);
   }
@@ -254,15 +339,18 @@ class SoundEngine {
 
   public playMerge(stage: number, combo: number) {
     this.vibrate(combo >= 3 ? [14, 24, 18] : 12);
-    if (isPlaygamaBuild()) {
-      this.playFileSfx(stage === 10 ? 'golden' : 'merge',2**((combo-1)/12));
+    if (
+      isPlaygamaBuild() &&
+      this.playFileSfx(stage === 10 ? 'golden' : 'merge', 2 ** ((combo - 1) / 12))
+    )
       return;
-    }
     const ctx = this.ensureContext();
     if (!ctx) return;
 
     // Warm pentatonic frequencies ascending with stage and combo
-    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
+    const scale = [
+      261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5,
+    ];
     if (combo <= 1) this.comboRoot = scale[Math.min(stage, scale.length - 1)];
     const baseFreq = this.comboRoot * 2 ** (Math.min(combo - 1, 5) / 12);
 
@@ -281,7 +369,7 @@ class SoundEngine {
     gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
 
     osc1.connect(gain1);
-    gain1.connect(ctx.destination);
+    gain1.connect(this.master);
     osc1.start(now);
     osc1.stop(now + 0.25);
 
@@ -295,7 +383,7 @@ class SoundEngine {
       gain2.gain.linearRampToValueAtTime(0.09, now + 0.05);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
       osc2.connect(gain2);
-      gain2.connect(ctx.destination);
+      gain2.connect(this.master);
       osc2.start(now + 0.03);
       osc2.stop(now + 0.32);
     }
@@ -312,7 +400,7 @@ class SoundEngine {
         g.gain.linearRampToValueAtTime(0.12, t + 0.02);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.45);
         o.connect(g);
-        g.connect(ctx.destination);
+        g.connect(this.master);
         o.start(t);
         o.stop(t + 0.48);
       });
@@ -321,14 +409,12 @@ class SoundEngine {
 
   public playPowerUp(kind: 'rain' | 'bee' | 'sunshine') {
     this.vibrate(15);
-    if (isPlaygamaBuild()) {
-      this.playFileSfx('powerup');
-      return;
-    }
+    if (isPlaygamaBuild() && this.playFileSfx('powerup')) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
 
+    if (kind === 'rain') this.cue('splash', 0.32, 0.78);
     const notes =
       kind === 'rain'
         ? [783.99, 659.25, 587.33, 523.25]
@@ -346,7 +432,7 @@ class SoundEngine {
       gain.gain.linearRampToValueAtTime(0.1, t + 0.015);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.master);
       osc.start(t);
       osc.stop(t + 0.25);
     });
@@ -354,10 +440,7 @@ class SoundEngine {
 
   public playGameOver() {
     this.vibrate([30, 40, 30]);
-    if (isPlaygamaBuild()) {
-      this.playFileSfx('gameover');
-      return;
-    }
+    if (isPlaygamaBuild() && this.playFileSfx('gameover')) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -371,7 +454,7 @@ class SoundEngine {
       gain.gain.linearRampToValueAtTime(0.11, t + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(this.master);
       osc.start(t);
       osc.stop(t + 0.38);
     });

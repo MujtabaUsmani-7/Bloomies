@@ -3,7 +3,7 @@ import { roundedPath } from '../game/roundedPath';
 import { FLOWER_STAGES, POT_TOP_Y, POT_WALL_THICKNESS, PLAYFIELD_HEIGHT, PLAYFIELD_WIDTH } from './flowers';
 import { PotSkinDef } from './types';
 
-function drawCuteFace(
+function paintFace(
   ctx: CanvasRenderingContext2D,
   r: number,
   cheekColor: string,
@@ -113,9 +113,13 @@ export function drawFlower(
 
   ctx.save();
   ctx.translate(x, y);
-  // Keep expressions upright as physics bodies roll.
-  ctx.rotate(0.38 * Math.sin(angle));
+  // Squish in screen space. Rotate only the shell, never the expression.
   ctx.scale(squishX, squishY);
+  ctx.rotate(angle);
+  function drawCuteFace(...args: Parameters<typeof paintFace>) {
+    ctx.rotate(-angle);
+    paintFace(...args);
+  }
 
   // Soft ambient shadow under every flower
   ctx.save();

@@ -74,7 +74,7 @@ with sync_playwright() as pw:
    print(w,'modes PASS')
    classicBest=save()['bestScore']
    combo=save()['bestCombo']
-   p.reload();p.locator('.visit-title').wait_for()
+   p.reload();p.locator('.wild-feature').wait_for()
    assert save()['bestScore']==classicBest and save()['bestCombo']==combo
    assert max(save()['dailyBestByDate'].values())>=int(daily.replace(',',''))
    print(w,'records after reload PASS',classicBest,combo)
@@ -92,32 +92,15 @@ with sync_playwright() as pw:
     card.wait_for(state='hidden')
    assert save()['coins']==305
    print(w,'shop PASS')
-   drop()
-   click(sel('.enter-pot'))
-   p.locator('[data-phase=explore]').wait_for(timeout=35000)
-   shot('garden')
-   for n in range(1,4):
-    click(sel('.bt-find'))
-    p.locator('.water').wait_for(timeout=25000)
-    if n==2 and not m:
-     sel('.water').hover();p.mouse.down();p.wait_for_timeout(1550);p.mouse.up()
-    else:click(sel('.water'))
-    p.locator('.bt-pollen').filter(has_text=str(n)+' / 3').wait_for(timeout=18000)
-    p.locator('.water').wait_for(state='hidden')
-    if n==2:shot('two')
-   click(sel('.bt-find'))
-   p.locator('.beyond').wait_for(state='detached',timeout=20000)
-   p.wait_for_timeout(250)
-   assert p.evaluate("document.activeElement.tagName")=='CANVAS'
-   p.keyboard.press('Space');p.wait_for_timeout(800)
-   assert not p.locator('.beyond').count()
-   print('returned',save()['powerUps'],save().get('pollen'))
-   p.wait_for_timeout(300)
-   assert save()['powerUps']['rain']==1
+   assert not p.locator('.enter-pot, .visit-title, .play-four').count()
+   p.evaluate("()=>{let k='bloomies_garden_progress_v1',s=JSON.parse(localStorage[k]);s.pollen=3;localStorage[k]=JSON.stringify(s)}")
+   p.reload();start()
+   drop();drop()
+   assert save()['powerUps']['rain']==1 and save()['pollen']==0
    click(sel('.play-dock-btn'))
-   p.wait_for_timeout(300)
+   p.wait_for_timeout(400)
    assert save()['powerUps']['rain']==0
-   print(w,'watering, Space, trade and Rain PASS')
+   print(w,'legacy Rain and power-up PASS')
   except Exception as e:
    import traceback
    traceback.print_exc(limit=2)
