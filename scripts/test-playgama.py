@@ -28,7 +28,13 @@ window.bridge={
  initialize:query.has('init')?hang:async()=>{},
  setGameLoadingProgress(){},
  device:{type:navigator.maxTouchPoints?'mobile':'desktop'},
- platform:{on,language:'en',sendMessage:m=>calls.push(m)},
+ platform:{on,language:'en',sendMessage:m=>{
+   if(m==='game_ready' && query.has('retry') && !window.rejected){
+     window.rejected=true;
+     return Promise.reject(new Error('host not ready'));
+   }
+   calls.push(m)
+ }},
  storage:{
    get:query.has('read')?hang:async keys=>keys.map(k=>localStorage.getItem(k)),
    set:async(keys,values)=>keys.forEach((k,i)=>localStorage.setItem(k,values[i]))
@@ -75,15 +81,18 @@ def test(browser,w,h,touch):
         if not q or q=='?overflow':
             page.wait_for_function("calls.includes('game_ready')")
             assert page.evaluate("calls.filter(x=>x==='game_ready').length")==1
-    def drop():
+    def drop(ratio=0.5):
         b=page.locator('canvas[aria-label]:visible').bounding_box()
-        x,y=b['x']+b['width']/2,b['y']+b['height']/2
+        x,y=b['x']+b['width']*ratio,b['y']+b['height']/2
         assert 0<x<w and 0<y<h,(w,h,b)
         page.touchscreen.tap(x,y) if touch else page.mouse.click(x,y)
     def pause(flag):
         page.evaluate("v=>emit('pause_state_changed',v)",flag)
         page.wait_for_timeout(120)
     try:
+        start('?retry')
+        page.wait_for_function("window.rejected && calls.includes('game_ready')")
+        assert page.evaluate("calls.filter(x=>x==='game_ready').length===1")
         start()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.screenshot(path=f'../pg-menu-{w}.png')
@@ -104,7 +113,7 @@ def test(browser,w,h,touch):
             if mode=='Play Classic':
                 page.get_by_text('2/2 · Drop its twin',exact=False).wait_for()
                 page.wait_for_timeout(750)
-                drop()
+                drop(.78)
                 page.get_by_text('Goal reached!',exact=False).wait_for()
                 page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1).mission.count===1")
                 assert page.evaluate("JSON.parse(localStorage.bloomies_garden_progress_v1).coins>=160")

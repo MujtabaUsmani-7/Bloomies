@@ -53,3 +53,20 @@ window.addEventListener('message',function(e){
   if(e.data.phase==='replay')window.clarity('event','game_replay');
 });
 </script>
+<script>
+window.addEventListener('message',function(e){
+  if(e.origin!=='https://bloomies.mustacreations.workers.dev'||!e.data)return;
+  const frame=document.querySelector('iframe[src="https://bloomies.mustacreations.workers.dev/"]');
+  if(!frame||e.source!==frame.contentWindow||!window.dataLayer)return;
+  try{if(localStorage.getItem('bloomies.statistics.v1')!=='yes')return}catch(err){return}
+  function send(){window.dataLayer.push(arguments)}
+  if(e.data.type==='bloomies:round'&&['classic','daily','wild'].includes(e.data.mode)&&['start','replay'].includes(e.data.phase)){
+    send('event','game_'+e.data.phase,{game_mode:e.data.mode});
+  }
+  if(e.data.type==='bloomies:milestone'&&[1,3].includes(e.data.merges)){
+    const name=e.data.merges===1?'first_merge':'three_merges';
+    send('event',name,{game_mode:'classic'});
+    if(typeof window.clarity==='function')window.clarity('event',name);
+  }
+});
+</script>

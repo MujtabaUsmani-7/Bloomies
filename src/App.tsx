@@ -1,5 +1,5 @@
 import { GardenScene } from './components/GardenScene';
-import { notifyBlogRound } from './game/blogRound';
+import { notifyBlogRound, notifyBlogMilestone } from './game/blogRound';
 import { WildGarden } from './wild/WildGarden';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -616,11 +616,24 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
         : lastRun.status === 'error'
           ? 'Couldn’t reach the global board.'
           : 'Saved to this device’s leaderboard.';
+  const reportedMerges = useRef(0);
+  useEffect(() => {
+    if (gameState !== 'PLAYING' || mode !== 'classic') return;
+    for (const goal of [1, 3] as const) {
+      if (reportedMerges.current < goal && hud.mergesThisRun >= goal) notifyBlogMilestone(goal);
+    }
+    reportedMerges.current = hud.mergesThisRun;
+  }, [gameState, mode, hud.mergesThisRun]);
+
   const lesson = guided && hud.dropCount < 2;
-  const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop' : '2/2 · Drop its twin in the same spot')
+  const tip = lesson ? (hud.dropCount === 0 ? '1/2 · Tap or click to drop' : '2/2 · Drop its twin · Tap anywhere')
     : hud.dropCount === 0 ? 'Aim and release to drop · Match twins'
+    : guided && hud.dropCount === 2 ? 'Watch the pair grow!'
     : hud.dropCount < 5 && guided ? 'Match two of the same kind to grow'
-    : hud.dropCount === 5 ? 'Keep blooms below the dotted line' : '';
+    : hud.dropCount === 5 ? 'Keep blooms below the dotted line'
+    : mode === 'classic' && hud.mergesThisRun < 3
+      ? `${hud.mergesThisRun}/3 merges · Match identical blooms`
+    : mode === 'classic' && hud.mergesThisRun === 3 ? '3/3 complete! Keep growing' : '';
   const mergesLeft = nextMission ? nextMission.goal - count : 0;
   const replayGoal = nextMission
     ? mergesLeft + ' more ' + (mergesLeft === 1 ? 'merge' : 'merges') + ' for +' + nextMission.bonus + ' coins'
@@ -831,10 +844,10 @@ function StandardGarden({ onWild }: { onWild: () => void }) {
                     )}
                   </div>
                   <h1 className="title-heading font-display text-3xl font-extrabold text-[#4A3550]">
-                    Grow the Golden Lotus
+                    Make 3 merges
                   </h1>
                   <p className="title-desc mt-2 max-w-[290px] text-sm leading-relaxed text-[#4A3550]/80">
-                    Match twins to grow all 11 blooms. Stay below the dotted line.
+                    Tap to drop. Match two of a kind to grow the Golden Lotus.
                   </p>
                   <p className={`title-kbd-hint mt-1.5 text-[11px] font-semibold text-[#4A3550]/60 ${playgamaTouch ? 'hidden' : 'hidden sm:block'}`}>
                     Today · {goalText}

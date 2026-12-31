@@ -16,3 +16,10 @@ export function notifyBlogRound(mode: GameMode, replay: boolean, adsRemoved: boo
     destination
   );
 }
+
+// Separate from ad messages. No player identity or score leaves the game.
+export function notifyBlogMilestone(merges: 1 | 3) {
+  if (isPlaygamaMode() || window.parent === window ||
+      location.origin !== 'https://bloomies.mustacreations.workers.dev') return;
+  window.parent.postMessage({type:'bloomies:milestone', merges}, 'https://www.bloomiesgarden.com');
+}

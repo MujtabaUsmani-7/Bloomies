@@ -389,9 +389,17 @@ export function markGameReady(): void {
   const bridge = getPlaygamaBridge();
   if (!bridge) return;
   gameReadySent = true;
-  try {
-    void Promise.resolve(bridge.platform.sendMessage('game_ready')).catch(() => {});
-  } catch {
-    // Ignore duplicate/already-ready errors from the platform.
-  }
+  // A synchronous throw or explicit rejection can occur during the host handshake.
+  // Never retry a pending or successful send.
+  const deliver = async () => {
+    for (const delay of [0, 300, 1200]) {
+      if (delay) await new Promise(resolve => window.setTimeout(resolve, delay));
+      try {
+        await bridge.platform.sendMessage('game_ready');
+        return;
+      } catch { /* bounded retry */ }
+    }
+    console.warn('Playgama ready message failed');
+  };
+  void deliver();
 }

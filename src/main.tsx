@@ -11,10 +11,16 @@ import { initPlaygamaRuntime, setGameLoadingProgress } from './game/playgama';
  * false immediately and the game boots exactly as before.
  */
 async function boot() {
+  const fonts = document.querySelector<HTMLLinkElement>('#garden-fonts');
+  if (fonts) fonts.media = 'all';
+  const status = document.querySelector<HTMLElement>('#root [role=status]');
+  const describe = (text: string) => { if (status) status.textContent = text; };
+  if (document.documentElement.dataset.portal === 'playgama') describe('Connecting to Playgama…');
   // Download the UI while Bridge reads saves, but render only after storage resolves.
   let loading: Promise<typeof import('./App')> | undefined;
   const load = () => loading ??= import('./App');
   const playgama = await initPlaygamaRuntime(() => {
+    describe('Opening your saved garden…');
     setGameLoadingProgress(20);
     void load().catch(() => {}); // The awaited load below handles errors.
   });
@@ -22,6 +28,7 @@ async function boot() {
 
   // Dynamic import keeps the game bundle itself from loading until Bridge
   // initialization has finished on Playgama.
+  describe('Growing your garden…');
   const { default: App } = await load();
   if (playgama) setGameLoadingProgress(80);
 

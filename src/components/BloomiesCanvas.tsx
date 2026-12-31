@@ -128,6 +128,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       currentStage: number;
       queuedStage: number;
       lastDropAt: number;
+      guidePair: boolean;
       dropCount: number;
       score: number;
       combo: number;
@@ -141,6 +142,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       gameOverTriggered: boolean;
       pendingMerges: Array<[number, number]>;
     } | null>(null);
+
+    function firstTwin(sim: NonNullable<typeof simRef.current>) {
+      if (!sim.guidePair || sim.dropCount !== 1 || sim.flowers.size !== 1) return;
+      const flower = sim.flowers.values().next().value;
+      if (flower?.stage === sim.currentStage) return flower.body.position;
+    }
 
     const spawnBurst = (
       x: number,
@@ -340,6 +347,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         currentStage: first,
         queuedStage: second,
         lastDropAt: -600,
+        guidePair: tutorial && targetMode === "classic",
         dropCount: 0,
         score: 0,
         combo: 1,
@@ -704,7 +712,18 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           const dropDef = FLOWER_STAGES[sim.currentStage];
           const minX = POT_WALL_THICKNESS + dropDef.radius + 4;
           const maxX = PLAYFIELD_WIDTH - POT_WALL_THICKNESS - dropDef.radius - 4;
-          const clampedAimX = Math.max(minX, Math.min(maxX, sim.aimX));
+          const twin = firstTwin(sim);
+          const clampedAimX = Math.max(minX, Math.min(maxX, twin?.x ?? sim.aimX));
+          if (twin) {
+            ctx.save();
+            ctx.strokeStyle = '#14755e';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.arc(twin.x, twin.y, dropDef.radius + 5, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
 
           // Vertical guide line
           ctx.save();
@@ -720,6 +739,14 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           // Waiting flower bobbing gently at dropper
           const canDrop = now - sim.lastDropAt >= 600;
           ctx.save();
+          if (!canDrop) {
+            ctx.beginPath();
+            ctx.strokeStyle = '#14755e';
+            ctx.lineWidth = 3;
+            ctx.arc(clampedAimX, DROPPER_Y, dropDef.radius + 4, -Math.PI / 2,
+              Math.PI * (2 * Math.max(0, now - sim.lastDropAt) / 600 - 0.5));
+            ctx.stroke();
+          }
           ctx.globalAlpha = canDrop ? 1 : 0.45;
           drawFlower(ctx, sim.currentStage, clampedAimX, DROPPER_Y, dropDef.radius, 0, 1, 1, now, false);
           ctx.restore();
@@ -876,7 +903,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       const def = FLOWER_STAGES[sim.currentStage];
       const minX = POT_WALL_THICKNESS + def.radius + 4;
       const maxX = PLAYFIELD_WIDTH - POT_WALL_THICKNESS - def.radius - 4;
-      const clampedX = Math.max(minX, Math.min(maxX, targetX));
+      const clampedX = Math.max(minX, Math.min(maxX, firstTwin(sim)?.x ?? targetX));
 
       const entity = createFlowerBody(sim.currentStage, clampedX, DROPPER_Y, false);
       Matter.World.add(sim.engine.world, entity.body);
