@@ -135,6 +135,12 @@ class SoundEngine {
     });
   }
 
+  public setPressure(amount:number) {
+    if(!this.bgm)return;
+    const rate=1+Math.round(amount*6)*.02;
+    if(this.bgm.playbackRate!==rate)this.bgm.playbackRate=rate;
+  }
+
   private syncMusic(): void {
     const bgm = this.bgm;
     if (!bgm) return;
@@ -163,7 +169,7 @@ class SoundEngine {
     });
   }
 
-  private playFileSfx(name: FileSfxName): void {
+  private playFileSfx(name: FileSfxName, pitch=1): void {
     if (!isPlaygamaBuild()) return;
     this.ensureFileAudio();
     if (!this.canPlayAudio() || this.platformPaused || this.documentHidden) return;
@@ -173,6 +179,8 @@ class SoundEngine {
     pool.next = (pool.next + 1) % pool.els.length;
     try {
       el.currentTime = 0;
+      el.preservesPitch=false;
+      el.playbackRate=pitch;
       el.volume = pool.volume;
       const p = el.play();
       if (p && typeof p.catch === 'function') p.catch(() => {});
@@ -242,10 +250,12 @@ class SoundEngine {
     osc.stop(now + 0.12);
   }
 
+  private comboRoot = 392;
+
   public playMerge(stage: number, combo: number) {
     this.vibrate(combo >= 3 ? [14, 24, 18] : 12);
     if (isPlaygamaBuild()) {
-      this.playFileSfx(stage === 10 ? 'golden' : 'merge');
+      this.playFileSfx(stage === 10 ? 'golden' : 'merge',2**((combo-1)/12));
       return;
     }
     const ctx = this.ensureContext();
@@ -253,7 +263,8 @@ class SoundEngine {
 
     // Warm pentatonic frequencies ascending with stage and combo
     const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
-    const baseFreq = scale[Math.min(stage, scale.length - 1)] * (1 + Math.min(combo - 1, 5) * 0.045);
+    if (combo <= 1) this.comboRoot = scale[Math.min(stage, scale.length - 1)];
+    const baseFreq = this.comboRoot * 2 ** (Math.min(combo - 1, 5) / 12);
 
     const now = ctx.currentTime;
 

@@ -6,6 +6,8 @@ import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 
 const req=createRequire(import.meta.url);
+// Host and dialog checks in the web game also run under the Node test harness.
+globalThis.location={hostname:'localhost'};
 const load=dev=>{
   const {outputFiles}=buildSync({
     external:['react','react-dom','lucide-react'],jsx:'automatic',loader:{'.css':'empty'},
@@ -206,7 +208,7 @@ assert.deepEqual([...saves.keys()],['bloomies_wild_records_v1']);
 assert.equal(make().record.arena,4);
 // Exercise the actual input bindings with scaled canvas rectangles and synthetic events.
 globalThis.window=Object.assign(new EventTarget(),{matchMedia:()=>({matches:false}),devicePixelRatio:2});
-globalThis.document=new EventTarget();
+globalThis.document=Object.assign(new EventTarget(),{getElementById:()=>null});
 globalThis.HTMLButtonElement=class {};
 globalThis.requestAnimationFrame=()=>1;
 globalThis.cancelAnimationFrame=()=>{};

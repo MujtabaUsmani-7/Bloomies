@@ -639,3 +639,50 @@ html.playgama-mode .play-dock {max-width:100%}
 @keyframes promo-tick {to{transform:scaleX(0)}}
 @media(max-height:360px){.garden-promo{padding:10px}.garden-promo>:nth-child(2){display:none}.garden-promo button{margin-top:6px}}
 @media(prefers-reduced-motion:reduce){.promo-time{animation:none}}
+
+/* During play, reserve vertical space for the board. */
+html .game-main[data-menu=false]>aside{display:none}
+.bloom-strip{display:flex;align-items:center;width:100%;padding:3px;background:#fffcf6de;border-radius:30px;border:1px solid #5a364518}
+.bloom-strip span{width:calc(100% / 11);border-radius:50%}
+.bloom-strip span[data-best=true]{background:#ffe8a0}
+.bloom-strip canvas{width:100%!important;height:auto!important}
+@media(min-width:800px) and (min-height:521px){
+ html body .game-main[data-menu=false]{padding:4px;align-items:center;justify-content:center;max-width:none}
+ html body .game-main[data-menu=false] .play-column{
+ display:grid;grid-template-columns:min(53vw, calc((100dvh - 92px)*.7)) min(41vw,380px);
+ width:auto;gap:14px 24px;margin:0;align-content:center;container-type:normal}
+ .game-main[data-menu=false] .play-column>.playfield-frame{grid-column:1;grid-row:1/6;width:100%;align-self:center}
+ .game-main[data-menu=false] .play-column>:is(.play-hud,.garden-status,.play-dock,.play-actionbar,.bloom-strip){grid-column:2;margin:0;align-self:center}
+ .game-main[data-menu=false] .play-column>.play-hud{align-self:end;gap:5px;padding:10px}
+ .game-main[data-menu=false] .play-column>.play-actionbar{align-self:start;display:flex}
+ .game-main[data-menu=false] .play-column>.play-dock .play-dock-btn{padding:5px;justify-content:center}
+ .game-main[data-menu=false] .play-column>.play-dock .play-dock-body{flex-direction:column}
+ .game-main[data-menu=false] .play-column{grid-template-rows:1fr auto auto auto 1fr}
+}
+@media(max-width:799px) and (min-height:521px){
+ html body .game-main[data-menu=false]{padding:3px 6px;justify-content:center;align-items:center}
+ html body .game-main[data-menu=false] .play-column{width:min(100%,460px);gap:3px;margin:auto}
+ html body .game-main[data-menu=false] .play-column>.playfield-frame{width:min(100%,calc((100dvh - 257px)*.7))}
+ html body .game-main[data-menu=false] .play-column>:is(.play-hud,.play-dock,.garden-status,.play-actionbar){margin:0;gap:4px}
+ html body .game-main[data-menu=false] .play-hud{padding:3px 7px}
+ .game-main[data-menu=false] .bloom-strip{max-width:315px;padding:0}
+ .game-main[data-menu=false] .play-dock-btn{min-height:48px;padding:3px}
+ .game-main[data-menu=false] .play-actionbar button{min-height:36px;padding:4px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ .game-main[data-menu=false] .play-column>.playfield-frame{grid-row:1/6}
+ .game-main[data-menu=false] .play-column>.bloom-strip{grid-row:5;max-width:285px;padding:0}
+ html.playgama-mode .game-main[data-menu=false] .play-column>.bloom-strip{grid-column:2}
+ html.playgama-mode .game-main[data-menu=false] .play-column{grid-template-rows:repeat(5,auto);row-gap:3px}
+}
+@media(max-width:1160px) and (min-width:1024px){
+ .game-header-inner:has(nav[data-menu=false]){gap:8px;padding-inline:8px}
+ .game-header-inner nav[data-menu=false]{gap:10px;font-size:12px}
+}
+@media(max-width:799px) and (min-height:521px) and (max-height:835px){
+ .game-header-inner:has(nav[data-menu=false]){padding-block:3px}
+ html body .game-main[data-menu=false] .play-column>.playfield-frame{width:min(100%,calc((100dvh - 272px)*.7))}
+ .game-main[data-menu=false] .play-dock-body{flex-direction:row;gap:3px}
+ .game-main[data-menu=false] .play-dock-icon{width:24px;height:24px}
+ .game-main[data-menu=false] .play-dock-body .text-xs{font-size:11px}
+}

@@ -1,3 +1,4 @@
+import {readiness} from '../game/ready';
 import { paintInlay } from '../game/pottery';
 import { roundedPath } from '../game/roundedPath';
 import { drawFlower } from '../game/renderer';
@@ -111,6 +112,7 @@ export function render(c:Context,g:WildRun,reduced:boolean){
   }
   if(g.canPlay&&!g.power){
     const r=g.radius(g.current),x=a.aim(g.aim,r);
+    readiness(c,x,W.spawnY,r,g.time-g.lastDrop,W.dropMs,g.time-g.blockedAt);
     c.globalAlpha=clamp((g.time-g.lastDrop)/W.dropMs,.18,1);
     flower(c,x,W.spawnY,r,g.current,0,t,dropTraits(g.drops+1,g.mods));c.globalAlpha=1;
   }

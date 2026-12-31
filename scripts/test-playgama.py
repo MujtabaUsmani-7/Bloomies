@@ -100,10 +100,10 @@ def test(browser,w,h,touch):
         page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1||'{}').soundEnabled===false")
         start()
         click('Enable sound')
-        click('^Pot Skins$|^Pots$')
+        click('^Pot Skins$|^Pots( .*Day.*)?$')
         click('50 Coins')
         page.wait_for_function("calls.includes('bonus_coins')")
-        page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1).coins===150")
+        page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1).coins===160")
         modes=['Play Classic','Daily Garden','Wild Garden']
         for mode in modes:
             start()
@@ -116,7 +116,7 @@ def test(browser,w,h,touch):
                 drop(.78)
                 page.get_by_text('Goal reached!',exact=False).wait_for()
                 page.wait_for_function("JSON.parse(localStorage.bloomies_garden_progress_v1).mission.count===1")
-                assert page.evaluate("JSON.parse(localStorage.bloomies_garden_progress_v1).coins>=160")
+                assert page.evaluate("JSON.parse(localStorage.bloomies_garden_progress_v1).coins>=170")
                 page.screenshot(path=f'../pg-merge-{w}.png')
             if mode=='Wild Garden':
                 page.wait_for_timeout(750)

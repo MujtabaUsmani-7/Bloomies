@@ -1,3 +1,5 @@
+import {readiness} from '../game/ready';
+import { drawShower, type Shower } from '../game/shower';
 import { roundedPath } from '../game/roundedPath';
 import { useEffect, useImperativeHandle, useRef, forwardRef } from 'react';
 import Matter from 'matter-js';
@@ -55,6 +57,8 @@ interface FloatingCallout {
 }
 
 export interface BloomiesCanvasHandle {
+  visit: () => DOMRect;
+  park: () => () => void;
   resetRun: (mode: GameMode, tutorial?: boolean) => void;
   applyRain: () => boolean;
   grantSecondChance: () => void;
@@ -70,7 +74,7 @@ interface BloomiesCanvasProps {
   onCancelPowerUp: () => void;
   onConsumePowerUp: (type: PowerUpType) => void;
   onHudUpdate: (hud: HudSnapshot) => void;
-  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp?: boolean) => void;
+  onFlowerDiscovered: (stage: number, isNewMerge: boolean, coinsEarned: number, powerUp?: boolean,origin?:{x:number;y:number}) => void;
   onGameOver: (finalHud: HudSnapshot) => void;
 }
 
@@ -140,6 +144,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       shakeIntensity: number;
       selectedBeeBodyId: number | null;
       gameOverTriggered: boolean;
+      showers: Shower[];
       pendingMerges: Array<[number, number]>;
     } | null>(null);
 
@@ -210,8 +215,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         body,
         stage,
         bornAt: performance.now(),
-        squishX: isMergedSpawn ? 1.32 : 1.15,
-        squishY: isMergedSpawn ? 0.72 : 0.86,
+        squishX: isMergedSpawn ? 1.46 : 1.15,
+        squishY: isMergedSpawn ? 0.63 : 0.86,
         squishVelX: 0,
         squishVelY: 0,
         merging: false,
@@ -231,6 +236,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         dangerSeconds: sim.dangerSeconds,
         isDanger: sim.dangerSeconds > 0.15,
         dropCount: sim.dropCount,
+        twinAvailable:sim.dropCount===1 && [...sim.flowers.values()].some(f=>f.stage===sim.currentStage),
         mergesThisRun: sim.mergesThisRun,
       });
     };
@@ -359,12 +365,16 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         shakeIntensity: 0,
         selectedBeeBodyId: null,
         gameOverTriggered: false,
+        showers: [],
         pendingMerges,
       };
 
       pushHud();
     };
 
+    const swapping=useRef(new Map<number,{x:number;y:number;at:number}>());
+    const denied=useRef(-Infinity);
+    const freezeUntil = useRef(0);
     const performMerge = (idA: number, idB: number) => {
       const sim = simRef.current;
       if (!sim) return;
@@ -387,6 +397,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         sim.combo = 1;
       }
       sim.lastMergeAt = now;
+      if(stage>=5 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) freezeUntil.current=now+90;
       sim.maxCombo = Math.max(sim.maxCombo, sim.combo);
       sim.mergesThisRun += 1;
 
@@ -448,12 +459,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         sim.shakeIntensity = Math.min(5, sim.combo * 1.1);
       }
 
-      spawnBurst(clampedX, clampedY, nextDef.primaryColor, nextDef.centerColor, 14 + nextStage, 'petal');
+      spawnBurst(clampedX, clampedY, nextDef.primaryColor, nextDef.centerColor, 22 + nextStage*2, 'petal');
       sim.callouts.push({
         x: clampedX,
-        y: clampedY - nextDef.radius * 0.4,
+        y: Math.max(113,clampedY-nextDef.radius-36),
         text: `+${earnedPts}`,
-        subtext: sim.combo >= 2 ? `x${sim.combo} COMBO!` : nextStage >= 6 ? nextDef.name : undefined,
+        subtext: nextStage >= 6 ? nextDef.name : undefined,
         color: sim.combo >= 2 ? '#D6286B' : '#4A3550',
         life: 0,
         maxLife: 920,
@@ -461,11 +472,27 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
       soundEngine.playMerge(nextStage, sim.combo);
       const coinsEarned = nextStage >= 5 ? 3 : nextStage >= 3 ? 1 : 0;
-      propsRef.current.onFlowerDiscovered(nextStage, true, coinsEarned);
+      propsRef.current.onFlowerDiscovered(nextStage, true, coinsEarned,false,{x:clampedX,y:clampedY});
       pushHud();
     };
 
     useImperativeHandle(ref, () => ({
+      visit: () => canvasRef.current!.getBoundingClientRect(),
+      park() {
+        const board=simRef.current;
+        const parkedAt=performance.now();
+        return ()=>{
+          if(!board)return;
+          const elapsed=performance.now()-parkedAt;
+          board.lastMergeAt+=elapsed;
+          board.lastDropAt+=elapsed;
+          board.flowers.forEach(f=>{f.bornAt+=elapsed});
+          board.selectedBeeBodyId=null;
+          simRef.current=board;
+          freezeUntil.current=0;
+          pushHud();
+        };
+      },
       resetRun(newMode: GameMode, tutorial = false) {
         initWorld(newMode, tutorial);
       },
@@ -489,8 +516,13 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
         if (targets.length === 0) return false;
 
+        sim.showers.push({
+          age:0,
+          reduced:window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          hits:targets.map(({body,stage})=>({x:body.position.x,y:body.position.y,r:FLOWER_STAGES[stage].radius})),
+        });
         for (const ent of targets) {
-          spawnBurst(ent.body.position.x, ent.body.position.y, '#8EC9FF', '#BDE0FE', 10, 'rain');
+          spawnBurst(ent.body.position.x, ent.body.position.y, '#74C9FF', '#FFFFFF', 12, 'rain');
           Matter.World.remove(sim.engine.world, ent.body);
           sim.flowers.delete(ent.body.id);
         }
@@ -498,7 +530,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         sim.dangerSeconds = Math.max(0, sim.dangerSeconds - 0.8);
         sim.callouts.push({
           x: PLAYFIELD_WIDTH / 2,
-          y: POT_TOP_Y + 48,
+          y: POT_TOP_Y + 86,
           text: `Cleared ${targets.length} ${targets.length === 1 ? 'bloom' : 'blooms'}!`,
           color: '#256D9E',
           life: 0,
@@ -560,6 +592,10 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       let lastTime = performance.now();
       let hudAccumulator = 0;
 
+      let frozenFrame = false;
+      let pausedBoard:typeof simRef.current=null;
+      let pausedAt=0;
+      let pressure=0;
       const tick = (now: number) => {
         rafId = requestAnimationFrame(tick);
         const dtMs = Math.min(32, now - lastTime);
@@ -578,6 +614,18 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
 
         // The opaque menu owns the whole frame. Skip the hidden pot and HUD updates.
         if (curState === 'TITLE_MENU') return;
+        // Keep the last rendered board for the return flight without painting it behind WebGL.
+        if(curPaused && pausedBoard!==sim){pausedBoard=sim;pausedAt=now}
+        if(!curPaused && pausedBoard){
+          if(pausedBoard===sim){
+            const wait=now-pausedAt;
+            sim.lastMergeAt+=wait;sim.lastDropAt+=wait;
+            sim.flowers.forEach(f=>{f.bornAt+=wait});
+          }
+          pausedBoard=null;
+        }
+        if (curPaused && frozenFrame) return;
+        frozenFrame = !!curPaused;
 
         // Resize canvas cleanly for Retina DPR
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -589,7 +637,8 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         }
 
         // Step physics only while PLAYING and not covered by a modal / ad break
-        if (runActive && !sim.gameOverTriggered) {
+        if (!runActive) soundEngine.setPressure(0);
+        if (runActive && !sim.gameOverTriggered && now>=freezeUntil.current) {
           Matter.Engine.update(sim.engine, dtMs);
 
           // Resolve queued merges outside Matter step
@@ -606,16 +655,19 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           }
 
           // A newly dropped bloom gets time to pass the rim.
-          let overflowing = false;
+          let overflowing = false, top=600;
           sim.flowers.forEach((f) => {
             if (now - f.bornAt > 1150) {
               const r = FLOWER_STAGES[f.stage].radius;
+              top=Math.min(top,f.body.position.y-r);
               if (f.body.position.y - r < DANGER_LINE_Y) {
                 overflowing = true;
               }
             }
           });
 
+          pressure=Math.min(1,Math.max(0,(340-top)/(340-DANGER_LINE_Y)));
+          soundEngine.setPressure(pressure);
           if (overflowing) {
             sim.dangerSeconds += dtMs / 1000;
             if (sim.dangerSeconds >= OVERFLOW_LIMIT_SECONDS) {
@@ -705,7 +757,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         }
 
         // 1. Pot interior, danger line & walls
-        drawPotAndBackdrop(ctx, curSkin, sim.dangerSeconds / OVERFLOW_LIMIT_SECONDS, now);
+        drawPotAndBackdrop(ctx, curSkin, sim.dangerSeconds / OVERFLOW_LIMIT_SECONDS, now, pressure);
 
         // 2. Dropper aim guide & hovering flower
         if (runActive && !curPowerUp) {
@@ -739,14 +791,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           // Waiting flower bobbing gently at dropper
           const canDrop = now - sim.lastDropAt >= 600;
           ctx.save();
-          if (!canDrop) {
-            ctx.beginPath();
-            ctx.strokeStyle = '#14755e';
-            ctx.lineWidth = 3;
-            ctx.arc(clampedAimX, DROPPER_Y, dropDef.radius + 4, -Math.PI / 2,
-              Math.PI * (2 * Math.max(0, now - sim.lastDropAt) / 600 - 0.5));
-            ctx.stroke();
-          }
+          readiness(ctx,clampedAimX,DROPPER_Y,dropDef.radius,now-sim.lastDropAt,600,now-denied.current);
           ctx.globalAlpha = canDrop ? 1 : 0.45;
           drawFlower(ctx, sim.currentStage, clampedAimX, DROPPER_Y, dropDef.radius, 0, 1, 1, now, false);
           ctx.restore();
@@ -759,6 +804,14 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           const isTargetable =
             (curPowerUp === 'bee' && !isBeeSelected) || (curPowerUp === 'sunshine' && f.stage < 5);
 
+          ctx.save();
+          const from=swapping.current.get(f.body.id);
+          if(from){
+            const u=Math.min(1,(now-from.at)/240);
+            ctx.translate((from.x-f.body.position.x)*(1-u),(from.y-f.body.position.y)*(1-u)-28*Math.sin(u*Math.PI));
+            if(u>=1)swapping.current.delete(f.body.id);
+          }
+          if(curPowerUp==='sunshine' &&!isTargetable)ctx.globalAlpha=.47;
           drawFlower(
             ctx,
             f.stage,
@@ -771,6 +824,14 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             now,
             isBeeSelected
           );
+          ctx.restore();
+          if(isBeeSelected){
+            ctx.save();
+            const {x,y}=f.body.position;
+            ctx.font='23px sans-serif';ctx.fillText('🐝',x-12,y-def.radius-7);
+            ctx.strokeStyle='#a66c14';ctx.lineWidth=2;ctx.setLineDash([4,5]);
+            ctx.beginPath();ctx.arc(x,y,def.radius+5,0,Math.PI*2);ctx.stroke();ctx.restore();
+          }
 
           if (isTargetable) {
             ctx.save();
@@ -783,6 +844,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           }
         });
 
+        for (let i=sim.showers.length-1;i>=0;i--){
+          const shower=sim.showers[i];
+          if(runActive) shower.age+=dtMs;
+          if(shower.age>=1550)sim.showers.splice(i,1);
+          else drawShower(ctx,shower);
+        }
         // 4. Petal & rain particles
         for (const p of sim.particles) {
           ctx.save();
@@ -812,6 +879,18 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.restore();
         }
 
+        if(sim.combo>1 && !sim.gameOverTriggered){
+          ctx.save();
+          ctx.fillStyle='#9e235c';
+          const badgeX = sim.aimX < 210 ? 322 : 98;
+          ctx.beginPath();
+          ctx.roundRect(badgeX - 79, 65, 158, 34, 17);
+          ctx.fill();
+          ctx.font='900 22px "Bricolage Grotesque", sans-serif';
+          ctx.textAlign='center';ctx.fillStyle='#fff8da';
+          ctx.fillText('×'+sim.combo+' COMBO!',badgeX,89);
+          ctx.restore();
+        }
         // 5. Floating score / combo callouts
         const labels: { x: number; y: number; half: number }[] = [];
         for (const c of sim.callouts.slice(-5).reverse()) {
@@ -822,9 +901,9 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           ctx.font = '700 18px "Bricolage Grotesque", sans-serif';
           const half = Math.min(190, Math.max(ctx.measureText(c.text).width / 2, (c.subtext?.length ?? 0) * 4.5) + 7);
           const x = Math.min(416 - half, Math.max(half + 4, c.x));
-          let y = Math.max(72, c.y);
+          let y = Math.max(sim.combo>1?153:72,c.y);
           const taken = () => labels.some(l => Math.abs(l.x - x) < l.half + half && Math.abs(l.y - y) < 40);
-          while (taken() && y > 105) y -= 40;
+          while (taken() && y > (sim.combo>1?193:105)) y -= 40;
           while (taken()) y += 40;
           labels.push({ x, y, half });
           ctx.lineJoin = 'round';
@@ -861,7 +940,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       };
 
       rafId = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(rafId);
+      return () => {cancelAnimationFrame(rafId);soundEngine.setPressure(0)};
     }, []);
 
     // Coordinate helper
@@ -898,7 +977,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       if (!sim || propsRef.current.gameState !== 'PLAYING' || propsRef.current.paused || sim.gameOverTriggered) return;
 
       const now = performance.now();
-      if (now - sim.lastDropAt < 600) return;
+      if (now - sim.lastDropAt < 600){denied.current=now;return;}
 
       const def = FLOWER_STAGES[sim.currentStage];
       const minX = POT_WALL_THICKNESS + def.radius + 4;
@@ -914,7 +993,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       sim.aimX = clampedX;
 
       soundEngine.playDrop();
-      propsRef.current.onFlowerDiscovered(sim.currentStage, false, 0);
+      propsRef.current.onFlowerDiscovered(sim.currentStage, false, 0,false,{x:clampedX,y:DROPPER_Y});
 
       sim.currentStage = sim.queuedStage;
       sim.queuedStage = propsRef.current.mode === 'daily'
@@ -996,6 +1075,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         dropPointer.current = e.pointerId;
         e.currentTarget.setPointerCapture(e.pointerId);
       }
+      const miss=()=>document.querySelector('[data-item="'+activePU+'"]')?.animate([{opacity:.45},{opacity:1}],220);
       if (activePU === 'sunshine') {
         const hit = findFlowerAt(pt.x, pt.y);
         // Only early blooms can be nudged along: no buying your way to a Golden Lotus.
@@ -1028,16 +1108,16 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             maxLife: 1000,
           });
           soundEngine.playPowerUp('sunshine');
-          propsRef.current.onFlowerDiscovered(nextStage, true, 2, true);
+          propsRef.current.onFlowerDiscovered(nextStage, true, 2, true,{x:px,y:py});
           propsRef.current.onConsumePowerUp('sunshine');
           pushHud();
-        }
+        }else miss();
         return;
       }
 
       if (activePU === 'bee') {
         const hit = findFlowerAt(pt.x, pt.y);
-        if (!hit) return;
+        if (!hit){miss();return;}
 
         if (sim.selectedBeeBodyId === null) {
           sim.selectedBeeBodyId = hit.body.id;
@@ -1063,6 +1143,12 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
           return { x: Math.max(inset, Math.min(PLAYFIELD_WIDTH - inset, pos.x)),
             y: Math.min(PLAYFIELD_HEIGHT - inset - 4, pos.y) };
         };
+        swapping.current.clear();
+        if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          const at=performance.now();
+          swapping.current.set(first.body.id,{...posA,at});
+          swapping.current.set(hit.body.id,{...posB,at});
+        }
         Matter.Body.setPosition(first.body, fit(first.stage, posB));
         Matter.Body.setVelocity(first.body, { x: 0, y: 0 });
         Matter.Body.setPosition(hit.body, fit(hit.stage, posA));
@@ -1121,6 +1207,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
         )}
         <canvas
           ref={canvasRef}
+          tabIndex={-1}
           hidden={gameState === 'TITLE_MENU'}
           onPointerMove={handlePointerMove}
           onPointerDown={handlePointerDown}
@@ -1129,7 +1216,7 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
             if (dropPointer.current === e.pointerId) dropPointer.current = null;
           }}
           style={{ width: '100%', height: 'auto' }}
-          className="block w-full max-w-[420px] aspect-[420/600] rounded-3xl touch-none cursor-crosshair"
+          className="block w-full aspect-[420/600] rounded-3xl touch-none cursor-crosshair"
           aria-label="Bloomies garden pot playfield"
         />
       </div>

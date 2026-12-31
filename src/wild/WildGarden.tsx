@@ -1,4 +1,4 @@
-import { ShareCardModal, webCards } from '../components/ShareCardModal';
+import { ShareCardModal } from '../components/ShareCardModal';
 import { GardenScene } from '../components/GardenScene';
 import { notifyBlogRound } from '../game/blogRound';
 import { useEffect, useRef, useState } from 'react';
@@ -20,7 +20,7 @@ import { DraftModal } from './DraftModal';
 import { WildHudBadges } from './WildHudBadges';
 import './wild.css';
 
-export function attach(canvas:HTMLCanvasElement,run:WildRun){
+export function attach(canvas:HTMLCanvasElement,run:WildRun,visible=()=>true){
   const c=canvas.getContext('2d')!;
   const ratio=Math.min(2,window.devicePixelRatio||1);
   canvas.width=420*ratio;canvas.height=600*ratio;c.scale(ratio,ratio);
@@ -58,6 +58,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   canvas.addEventListener('lostpointercapture',cancel,options);
   window.addEventListener('blur',()=>{gesture=undefined},options);
   window.addEventListener('keydown',e=>{
+    if(!visible())return;
     const key=e.key.toLowerCase();
     if(document.getElementById('share-bloomies')||portalAds.busy||getPlaygamaState().paused||e.ctrlKey||e.altKey||e.metaKey)return;
     if(import.meta.env.DEV){
@@ -79,6 +80,7 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   },options);
   let last=performance.now(),frame=0;
   function loop(now:number){
+    if(!visible()){gesture=undefined;last=now;frame=requestAnimationFrame(loop);return}
     const phase=run.phase;
     if(portalAds.busy||getPlaygamaState().paused)gesture=undefined;
     else run.tick(now-last);
@@ -92,7 +94,10 @@ export function attach(canvas:HTMLCanvasElement,run:WildRun){
   return ()=>{cancelAnimationFrame(frame);events.abort();run.destroy()};
 }
 
-export function WildGarden({onExit}:{onExit:()=>void}){
+export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boolean}){
+  const shown=useRef(visible);
+  shown.current=visible;
+  useEffect(()=>{if(visible)setSound(loadProgress().soundEnabled)},[visible]);
   const [sharing,setSharing]=useState(false);
   const [progress]=useState(loadProgress);
   const [sound,setSound]=useState(progress.soundEnabled);
@@ -121,9 +126,10 @@ export function WildGarden({onExit}:{onExit:()=>void}){
     replay(iteration+1);
   }
   useEffect(()=>{
+    if(!visible)return;
     portalAds.setPreviewListener(setAd);
     return ()=>portalAds.setPreviewListener(null);
-  },[]);
+  },[visible]);
   const playgamaActive=playgama.active;
   const playgamaTouch=playgamaActive&&(playgama.deviceType==='mobile'||playgama.deviceType==='tablet');
   useEffect(()=>{
@@ -133,7 +139,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
       type=>portalAds.powerBreak(type,progress.adsRemoved));
     if(iteration===bonusRun.current)run.coins=50;
     game.current=run;update(run.snapshot());
-    return attach(canvas.current!,run);
+    return attach(canvas.current!,run,()=>shown.current);
   },[iteration,progress]);
   useEffect(()=>{
     if(!playgamaActive)return;
@@ -145,9 +151,10 @@ export function WildGarden({onExit}:{onExit:()=>void}){
   const blocked=playgama.paused||!!ad?.active;
   const active=!blocked&&!!s&&!s.paused&&s.phase!=='gameover'&&s.phase!=='draft';
   useEffect(()=>{
+    if(!visible)return;
     if(active)portalAds.gameplayStart();else portalAds.gameplayStop();
     return ()=>portalAds.gameplayStop();
-  },[active]);
+  },[active,visible]);
   const over=s?.phase==='gameover';
   useEffect(()=>{
     const current=game.current;
@@ -172,7 +179,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
         {s&&<>
           <div className="wild-row wild-score">
             <span>Score <strong>{s.score}</strong>{s.chain>1?' ×'+s.chain:''}</span>
-            <span><Coins size={17} color="#a56e18" aria-label="Wild coins"/> {s.coins}</span>
+            <span style={{color:'#694098'}}><Coins size={17} color="#8853b3" aria-label="Wild coins"/> {s.coins} Wild</span>
             <span>Next {s.nextCurse?<Flower2 size={25} color="#52264a" aria-label="Black Rose"/>:<FlowerThumbnail stage={s.next} size={32}/>}</span>
           </div>
           <WildHudBadges key={iteration} state={s}/>
@@ -192,7 +199,7 @@ export function WildGarden({onExit}:{onExit:()=>void}){
           {!over&&!playgamaTouch&&<p style={{opacity:.7,fontSize:12}}>{playgamaActive?'Press P to resume':'Press P or Esc to resume'}</p>}
           {!over&&<button onClick={()=>game.current?.pause()}>Resume</button>}
           {!over&&s.drops>0&&<RainOffer claimed={s.rainClaimed} grant={()=>game.current?.grantRain()}/>}
-          {webCards&&<button onClick={()=>setSharing(true)}>Share Bloom</button>}
+          {<button onClick={()=>setSharing(true)}>Share Bloom</button>}
           <button onClick={()=>replay(n=>n+1)}>{over?'Play again':'Restart'}</button>
           {over&&playgamaActive&&portalAds.isRewardedAvailable()&&
             <button disabled={blocked} onClick={bonusReplay}>Watch ad · Replay with 50 Wild coins</button>}

@@ -149,13 +149,9 @@ export function drawFlower(
       grad.addColorStop(1, def.secondaryColor);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.95, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Tiny sprout nub on top
-      ctx.fillStyle = '#89C997';
-      ctx.beginPath();
-      ctx.ellipse(0, -r * 0.86, r * 0.18, r * 0.26, 0.2, 0, Math.PI * 2);
+      ctx.moveTo(-.28*r,-1.06*r);
+      ctx.bezierCurveTo(-1.43*r,-.14*r,-.78*r,.96*r,0,.96*r);
+      ctx.bezierCurveTo(.98*r,.96*r,1.2*r,-.52*r,-.28*r,-1.06*r);
       ctx.fill();
 
       // Belly patch
@@ -185,7 +181,7 @@ export function drawFlower(
       grad.addColorStop(1, def.secondaryColor);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, r * 0.04, r * 0.9, 0, Math.PI * 2);
+      ctx.ellipse(0,.12*r,.96*r,.79*r,0,0,Math.PI*2);
       ctx.fill();
 
       drawCuteFace(ctx, r * 0.92, def.cheekColor, '#37473C', 'normal', r * 0.08);
@@ -200,7 +196,12 @@ export function drawFlower(
       grad.addColorStop(1, def.secondaryColor);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(0, -r * 0.03, r * 0.92, 0, Math.PI * 2);
+      ctx.moveTo(-.77*r,-.68*r);
+      ctx.bezierCurveTo(-1.16*r,.21*r,-.62*r,.89*r,0,.86*r);
+      ctx.bezierCurveTo(.85*r,.86*r,1.09*r,.02*r,.73*r,-.73*r);
+      ctx.quadraticCurveTo(.6*r,-.86*r,.35*r,-.64*r);
+      ctx.quadraticCurveTo(0,-1.56*r,-.4*r,-.65*r);
+      ctx.quadraticCurveTo(-.72*r,-.83*r,-.77*r,-.68*r);
       ctx.fill();
 
       // Top petal fold
@@ -443,7 +444,8 @@ export function drawPotAndBackdrop(
   ctx: CanvasRenderingContext2D,
   skin: PotSkinDef,
   dangerRatio: number,
-  timeMs: number
+  timeMs: number,
+  pressure=0,
 ) {
   const w = PLAYFIELD_WIDTH;
   const h = PLAYFIELD_HEIGHT;
@@ -475,8 +477,14 @@ export function drawPotAndBackdrop(
 
   // Danger line (dotted warning line)
   const isDanger = dangerRatio > 0;
-  const blinkAlpha = isDanger ? 0.45 + Math.sin(timeMs * 0.015) * 0.35 : 0.38;
-  ctx.strokeStyle = isDanger ? `rgba(225, 72, 92, ${blinkAlpha + 0.2})` : `rgba(74, 53, 80, ${blinkAlpha})`;
+  if(pressure>0){
+    const glow=ctx.createLinearGradient(0,116,0,165);
+    glow.addColorStop(0,'rgba(255,96,61,'+pressure*(.18+.1*Math.sin(timeMs*.007))+')');
+    glow.addColorStop(1,'rgba(255,150,61,0)');
+    ctx.fillStyle=glow;ctx.fillRect(wall,116,w-2*wall,49);
+  }
+  const blinkAlpha = isDanger ? 0.45 + Math.sin(timeMs * 0.015) * 0.35 : 0.38+pressure*(.25+.21*Math.sin(timeMs*.007));
+  ctx.strokeStyle = isDanger || pressure>.25 ? `rgba(225, 72, 92, ${blinkAlpha + 0.2})` : `rgba(74, 53, 80, ${blinkAlpha})`;
   ctx.lineWidth = isDanger ? 2.5 : 2;
   ctx.setLineDash([7, 7]);
   ctx.beginPath();

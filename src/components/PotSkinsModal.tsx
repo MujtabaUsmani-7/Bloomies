@@ -1,14 +1,17 @@
+import { useEffect } from "react";
 import { isSpecial, reward, season } from '../game/season';
 import { formatReadableDate } from '../game/daily';
-import { isPlaygamaMode } from '../game/playgama';
+
 import { PotPreview } from './GardenScene';
-import { Check, Coins, Sparkles, X } from 'lucide-react';
+import { CloudRain, Check, Coins, Sparkles, X } from 'lucide-react';
 import { POT_SKINS, POWER_UP_META } from '../game/flowers';
 import { PlayerProgress, PotSkinId, PowerUpType } from '../game/types';
 import { handleBackdropClick, useModalDismiss } from './useModalDismiss';
 
 interface PotSkinsModalProps {
   todayKey: string;
+  gardenReward?:()=>void;
+  supply?: PowerUpType;
   open: boolean;
   progress: PlayerProgress;
   onSelectSkin: (skinId: PotSkinId) => void;
@@ -21,7 +24,7 @@ interface PotSkinsModalProps {
 }
 
 export function PotSkinsModal({
-  todayKey, open,
+  todayKey, open, supply,gardenReward,
   progress,
   onSelectSkin,
   onBuySkin,
@@ -31,11 +34,20 @@ export function PotSkinsModal({
   onClose,
 }: PotSkinsModalProps) {
   useModalDismiss(open, onClose);
+  useEffect(()=>{
+    if(!open||!supply)return;
+    const frame=requestAnimationFrame(()=>{
+      const card=document.getElementById('stock-'+supply);
+      card?.scrollIntoView({block:'center'});
+      card?.focus({preventScroll:true});
+    });
+    return ()=>cancelAnimationFrame(frame);
+  },[open,supply]);
   if (!open) return null;
   const week = season(todayKey);
   const login = progress.login;
   const pots = POT_SKINS.filter(s => !isSpecial(s.id) || progress.unlockedSkins.includes(s.id) ||
-    (!isPlaygamaMode() && week.pot===s.id)).sort((a,b)=>Number(b.id===week.pot)-Number(a.id===week.pot));
+    (week.pot===s.id)).sort((a,b)=>Number(b.id===week.pot)-Number(a.id===week.pot));
 
   return (
     <div
@@ -67,7 +79,7 @@ export function PotSkinsModal({
         </div>
 
         <div className="space-y-6 overflow-y-auto p-6">
-          {login && !isPlaygamaMode() && <section className="rounded-2xl bg-[#def4e7] p-4 text-[#245746]">
+          {login && <section className="rounded-2xl bg-[#def4e7] p-4 text-[#245746]">
             <h3 className="font-bold">{login.streak}-day streak · +{reward(login.streak)} coins collected</h3>
             <div className="my-2 flex gap-1" aria-hidden="true">
               {[1,2,3,4,5,6,7].map(i=><span key={i} className={`h-2 flex-1 rounded-full ${i<=login.streak?'bg-[#29816b]':'bg-white'}`}/>)}
@@ -164,6 +176,8 @@ export function PotSkinsModal({
                 return (
                   <div
                     key={key}
+                    tabIndex={-1} id={'stock-'+key}
+                    style={supply===key?{outline:'3px solid #228661',background:'#effff4'}:undefined}
                     className="flex flex-col justify-between rounded-2xl border border-[#4A3550]/10 bg-white p-4"
                   >
                     <div>
@@ -190,6 +204,7 @@ export function PotSkinsModal({
                       <Coins className="h-3.5 w-3.5" />
                       Add +1 · {meta.cost}
                     </button>
+                    {key==='rain'&&gardenReward&&<button className="garden-route" onClick={gardenReward}><CloudRain size={16}/> My garden</button>}
                   </div>
                 );
               })}

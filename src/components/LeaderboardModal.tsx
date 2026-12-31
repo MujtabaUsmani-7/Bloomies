@@ -132,10 +132,8 @@ export function LeaderboardModal({
   const playerEntry = entries.find((entry) => entry.isPlayer);
   const isGuestName = /^Bloom\d{3}$/.test(progress.playerName);
   const playerRank = board?.playerRank ?? playerEntry?.rank;
-  const playerBest =
-    board?.playerBest ??
-    playerEntry?.score ??
-    (tab === 'weekly' ? 0 : tab === 'classic' ? progress.bestScore : progress.dailyBestByDate[todayKey] || 0);
+  const personal=tab==='classic'?progress.bestScore:tab==='daily'?progress.dailyBestByDate[todayKey]||0:0;
+  const playerBest=Math.max(personal,board?.playerBest??playerEntry?.score??0);
 
   const startEditingName = () => {
     setNameDraft(progress.playerName);
@@ -221,7 +219,7 @@ export function LeaderboardModal({
             })}
           </div>
           {tab==='weekly' && <p className="rounded-xl bg-[#def4e7] px-3 py-2 text-xs font-semibold text-[#215646]">
-            Finish Daily Garden to enter. Your best run each day can place in the top 25. Highest score wins. Resets Monday.
+            {globalEnabled ? 'Finish Daily Garden to enter.' : 'Personal cup on this device. Finish Daily Garden to enter.'} Your best run each day can place in the top 25. Highest score wins. Resets Monday.
           </p>}
 
           {/* Player identity */}

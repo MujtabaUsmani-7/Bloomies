@@ -50,6 +50,7 @@ export class WildRun {
     this.flush();
   }
   score=0;coins=0;drops=0;highest=0;danger=0;time=0;phaseMs=0;age=0;chain=1;
+  blockedAt=-Infinity;
   lastDrop=-W.dropMs; aim=210;
   power:PowerUpType|null=null;
   swap?:Bloom;
@@ -90,13 +91,17 @@ export class WildRun {
     M.Events.on(this.engine,'collisionStart',this.listener);
   }
   snapshot(){
-    return {matches:this.matches,drops:this.drops,rainClaimed:this.rainClaimed,phase:this.phase,paused:this.paused,score:this.score,coins:this.coins,chain:this.chain,
+    return {highest:this.highest,matches:this.matches,drops:this.drops,rainClaimed:this.rainClaimed,phase:this.phase,paused:this.paused,score:this.score,coins:this.coins,chain:this.chain,
       stock:{...this.stock},power:this.power,arena:this.field.name,level:this.field.level,
       active:keys.filter(k=>this.mods[k]),hand:this.hand,record:{...this.record},next:this.next,
       nextCurse:dropTraits(this.drops+2,this.mods).curse};
   }
   private flush(){
-    if(this.dirty){this.dirty=false;this.notify(this.snapshot())}
+    if(this.dirty){
+      if(this.score>this.record.best)this.save();
+      this.dirty=false;
+      this.notify(this.snapshot());
+    }
   }
   private save(){
     this.record.best=Math.max(this.record.best,this.score);
@@ -140,6 +145,7 @@ export class WildRun {
     this.bodies.set(b.id,b);M.Composite.add(this.engine.world,b);return b;
   }
   drop(){
+    if(this.canPlay&&!this.power&&this.time-this.lastDrop<W.dropMs)this.blockedAt=this.time;
     if(!this.canPlay||this.power||this.time-this.lastDrop<W.dropMs||this.bodies.size>=W.bodyCap)return;
     const traits=dropTraits(++this.drops,this.mods);
     this.aim=this.field.aim(this.aim,this.radius(this.current));

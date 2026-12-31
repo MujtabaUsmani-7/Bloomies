@@ -7,7 +7,7 @@ import {
 import { getBridgeValue, isPlaygamaMode, setBridgeValue } from './playgama';
 import { PlayerProgress, ScoreRecord } from './types';
 
-const STORAGE_KEY = 'bloomies_garden_progress_v1';
+export const STORAGE_KEY = 'bloomies_garden_progress_v1';
 
 export const DEFAULT_PROGRESS: PlayerProgress = {
   bestScore: 0,
@@ -111,6 +111,17 @@ function makeFreshPlayerId(): string {
 export function saveProgress(progress: PlayerProgress): void {
   if (typeof window === 'undefined') return;
   try {
+    // Do not overwrite a newer watering transaction from another tab.
+    if(!isPlaygamaMode()){
+      const raw=localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const saved=JSON.parse(raw) as PlayerProgress;
+        if((saved.rewardRevision??0)>(progress.rewardRevision??0)){
+          progress={...progress,trail:saved.trail,pollen:saved.pollen,rewardRevision:saved.rewardRevision,
+            powerUps:{...progress.powerUps,rain:saved.powerUps.rain}};
+        }
+      }
+    }
     const serialized = JSON.stringify(progress);
     if (isPlaygamaMode()) {
       setBridgeValue(STORAGE_KEY, serialized);

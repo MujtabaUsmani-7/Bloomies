@@ -1,0 +1,285 @@
+.enter-pot,
+.beyond button,
+.beyond span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font: 700 14px/1.2 system-ui;
+  color: #294a42;
+  background: #fffaf2f5;
+  box-shadow:
+    0 3px 0 #49354b25,
+    0 6px 18px #49354b14;
+  border: 1px solid #fff;
+  border-radius: 24px;
+  padding: 11px 16px;
+  white-space: nowrap;
+}
+.enter-pot {
+  padding: 7px 11px;
+  background: #cef4df;
+  font-size: 13px;
+  cursor: pointer;
+}
+.enter-pot:hover,
+.beyond button:hover {
+  background: #ffedb7;
+}
+@media (max-width: 540px), (max-height: 520px) {
+  .play-hud:has(.enter-pot) {
+    gap: 4px !important;
+    padding-inline: 9px !important;
+  }
+  .play-hud:has(.enter-pot) :is(.play-hud-best, .play-hud-divider) {
+    display: none;
+  }
+  .enter-pot {
+    font-size: 12px;
+    padding: 6px 8px;
+    gap: 3px;
+  }
+}
+.beyond {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  touch-action: none;
+  user-select: none;
+  isolation: isolate;
+  overflow: hidden;
+}
+.beyond canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  touch-action: none;
+  cursor: grab;
+}
+.beyond canvas:active {
+  cursor: grabbing;
+}
+.beyond button {
+  cursor: pointer;
+  touch-action: none;
+}
+.bt-top {
+  position: absolute;
+  top: max(env(safe-area-inset-top), 16px);
+  left: 4%;
+  right: 4%;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+}
+.bt-top button {
+  pointer-events: auto;
+}
+
+.visit-title {
+  margin-top: 8px;
+  min-height: 32px;
+}
+.trade-pollen {
+  background: #ffe099;
+  color: #54351d;
+  font-weight: 750;
+  border-radius: 20px;
+  padding: 4px 14px;
+  cursor: pointer;
+}
+.bt-top {
+  align-items: flex-start;
+}
+.beyond .bt-map {
+  background: #fff3cb;
+}
+.bt-loading,
+.bt-visit,
+.bt-greeting,
+.bt-sites {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #30483d;
+  background: #fffaf1f5;
+  border-radius: 20px;
+  padding: 12px 18px;
+  font: 600 14px/1.4 system-ui;
+  text-align: center;
+  box-shadow: 0 4px 16px #4a355023;
+}
+.bt-loading {
+  bottom: 44%;
+}
+.bt-visit {
+  bottom: max(14px, env(safe-area-inset-bottom));
+  display: grid;
+  gap: 6px;
+  min-width: 228px;
+  padding: 10px 14px;
+  pointer-events: none;
+}
+.beyond .bt-find {
+  background: #235e49;
+  color: white;
+  pointer-events: auto;
+  border: 0;
+  padding: 9px 16px;
+}
+.beyond .bt-find:hover {
+  background: #36765c;
+}
+.bt-pollen b {
+  color: #88511c;
+}
+.bt-visit small,
+.bt-sites small {
+  font-size: 11px;
+}
+.bt-greeting {
+  top: 76px;
+  pointer-events: none;
+  padding: 8px 16px;
+  min-width: 150px;
+  font-size: 12px;
+}
+.bt-greeting b {
+  font: 700 20px Georgia;
+  color: #326450;
+}
+.bt-sites {
+  top: 72px;
+  width: min(94%, 338px);
+  display: grid;
+  gap: 8px;
+  z-index: 2;
+}
+.beyond .bt-sites button {
+  width: 100%;
+  padding: 8px 10px;
+  background: #dff2dc;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.beyond .bt-sites button:disabled {
+  background: #f1e9db;
+  cursor: default;
+}
+.bt-sites b {
+  margin-left: auto;
+  color: #8c5626;
+}
+.beyond[data-phase='flight'] :is(.bt-visit, .bt-greeting, .bt-map) {
+  visibility: hidden;
+}
+@media (max-height: 520px) {
+  .bt-visit {
+    left: auto;
+    right: 12px;
+    transform: none;
+    min-width: 170px;
+    font-size: 12px;
+    gap: 3px;
+    padding: 8px;
+  }
+  .bt-greeting {
+    top: 12px;
+  }
+  .bt-sites {
+    left: 12px;
+    transform: none;
+  }
+}
+@media (max-width: 540px) {
+  .bt-top button {
+    font-size: 12px;
+    padding: 11px;
+  }
+  .bt-visit {
+    font-size: 12px;
+    min-width: 205px;
+  }
+  .bt-greeting {
+    top: 70px;
+  }
+  .visit-title {
+    margin-top: 4px;
+    min-height: 28px;
+  }
+}
+
+.beyond button.water,
+.beyond button.water:hover {
+  touch-action: none;
+  user-select: none;
+  background: linear-gradient(to right, #126695 var(--water, 0%), #235e49 0);
+}
+
+.rain-meter{display:flex;align-items:center;justify-content:center;gap:5px;color:#245a91;font-weight:800;font-size:13px}
+.rain-meter i{height:9px;width:22px;background:#e5edf3;border-radius:8px;box-shadow:inset 0 0 0 1px #24437318}
+.rain-meter i[data-full=true]{background:#e9ab2a}
+.coin-total{display:flex;align-items:center;gap:3px;background:#fff1b9;color:#704000;padding:4px 6px;border-radius:12px;font:bold 12px monospace}
+.play-hud .enter-pot{position:relative;padding-inline:7px;white-space:nowrap}
+.new-dot,.rain-hint,.bloom-flight{position:absolute;pointer-events:none}
+.new-dot{background:#ef4e84;width:11px;height:11px;border:2px solid white;border-radius:50%;right:0;top:-3px}
+.rain-hint{right:-5px;bottom:-8px;background:white;color:#2477b8;border-radius:6px}
+.bloom-flight{display:none}
+@media(prefers-reduced-motion:no-preference){
+ .bloom-flight{display:block;animation:plant-fly .9s both;z-index:4}
+ .rain-hint{animation:rain-pulse 1.1s 1}
+ .rain-meter i[data-full=true]{animation:rain-pulse .5s}
+}
+@keyframes rain-pulse{50%{transform:scale(1.22);box-shadow:0 0 0 4px #65bafa40}}
+@keyframes plant-fly{from{transform:translate(var(--fly-x,0),var(--fly-y,25vh)) scale(1.4)}80%{opacity:1}to{opacity:0;transform:scale(.55)}}
+@media(min-width:800px) and (min-height:521px){.bloom-flight{--fly-x:-27vw;--fly-y:12vh}}
+@media(max-width:370px),(max-height:520px){
+ .play-hud .enter-pot>svg:first-child,.play-hud>div:last-child .text-right{display:none}
+ .play-hud .coin-total{font-size:11px;padding-inline:3px}
+ .play-hud .play-hud-score{font-size:15px}
+}
+@media(max-height:430px){.beyond .bt-visit{gap:2px;padding:5px;bottom:4px}.bt-visit small{display:none}}
+
+.touch-help{display:none}
+@media(pointer:coarse),(max-width:799px){
+ .touch-help{display:block;font-size:10px;line-height:1.15;font-weight:600;color:#53675e}
+ .game-main[data-menu=false] .play-dock-body{flex-direction:row;gap:4px}
+ .game-main[data-menu=false] .play-dock-icon{width:24px;height:24px}
+ .game-main[data-menu=false] .play-dock-btn{padding:2px;justify-content:center}
+}
+@media(min-width:800px) and (min-height:521px){
+ .play-hud .play-hud-divider{display:none}
+ .play-hud .play-hud-score{font-size:19px}
+ .play-hud .play-hud-best-value{font-size:15px}
+}
+@media(max-width:890px) and (min-width:800px) and (min-height:521px){
+ .play-hud .play-hud-best{display:none}
+}
+.garden-flight{position:fixed;top:-19px;left:-19px;display:grid;place-items:center;width:38px;height:38px;z-index:9999;pointer-events:none;opacity:0;font-size:28px;color:#e6a21b;filter:drop-shadow(0 2px 3px #fff)}
+.garden-flight canvas,.garden-flight svg{width:100%;height:100%;color:#458ad0}
+.garden-flight.fleck{font-size:13px}
+.bud-alert,.rain-credit{position:absolute;left:-6px;top:-10px;border-radius:20px;background:#fff8d8;box-shadow:0 2px 6px #46644129;pointer-events:none}
+.bud-alert b{position:absolute;top:0;left:-8px;font-size:13px}
+.mini-bed,.pending-cloud,.rain-meter b{display:inline-flex;align-items:center;gap:3px}
+.mini-bed canvas+canvas{margin-left:-8px}
+.pending-cloud,.rain-credit{color:#2164a1}
+.play-dock-btn{position:relative}
+.rain-credit{padding:3px 8px;background:#ddf6ff}
+.beyond .rain-meter i{display:grid;place-items:center;width:21px;height:21px;font-style:normal;border-radius:50%;color:#597790}
+.beyond .rain-meter i[data-full=true]{color:white;background:#da9221}
+.bt-visit{pointer-events:none}.bt-visit button{pointer-events:auto}
+.garden-route{background:#def8df;padding:8px;border-radius:16px;color:#196044;font-weight:700}
+@media(prefers-reduced-motion:no-preference){.bt-sites button[data-new=true]{animation:rain-pulse .6s}.rain-hint{animation-iteration-count:1}}
+@media(min-width:800px) and (min-height:521px){
+ html body .game-main[data-menu=false] .play-column{max-width:100%;width:auto;grid-template-columns:min(51vw,calc((100dvh - 92px)*.7)) min(43vw,390px);column-gap:min(2vw,20px)}
+}
+@media(max-width:410px){.species-count{font-size:10px}.mini-bed canvas:not(:last-child){display:none}}
+
+.rain-meter .rain-earned{background:#d0f0ff;border-radius:18px;padding:4px 10px;color:#174977}
+.beyond .bt-find.water:active{box-shadow:0 0 0 4px #75d5ef88}
+@media(prefers-reduced-motion:no-preference){.rain-earned{animation:rain-pulse .55s}}
+@media(max-width:375px){.play-hud .enter-pot{gap:2px;padding-inline:5px}.coin-total{font-size:11px}.play-hud-score{font-size:15px}}

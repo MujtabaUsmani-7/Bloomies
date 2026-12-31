@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {isPlaygamaMode} from '../game/playgama';
 import {X} from 'lucide-react';
 import {FLOWER_STAGES} from '../game/flowers';
 import {formatReadableDate, getTodayDateKey} from '../game/daily';
@@ -24,7 +25,7 @@ export function ShareCardModal(props: Props) {
 }
 
 function Card({score,bestStage,maxCombo,mode,arena,dateKey=getTodayDateKey(),onClose}:Props) {
-  const [challenge,setChallenge] = useState(webCards && !score);
+  const [challenge,setChallenge] = useState(!score);
   const [notice,setNotice] = useState('');
   const [manual,setManual] = useState(false);
   const label = {classic:'Classic Garden',daily:'Daily Garden',wild:'Wild Garden',records:'Personal records'}[mode];
@@ -62,12 +63,12 @@ function Card({score,bestStage,maxCombo,mode,arena,dateKey=getTodayDateKey(),onC
     <div className="max-h-[94dvh] w-full max-w-sm overflow-y-auto rounded-3xl bg-[#fff8f2] p-4 shadow-xl">
       <div className="flex items-center justify-between"><h2 className="text-xl font-bold">Share Bloomies</h2>
         <button className={btn} aria-label="Close share card" onClick={onClose}><X size={18}/></button></div>
-      {webCards && <div className="my-3 grid grid-cols-2 gap-2">{['Score card','Challenge'].map((name,i)=>
+      {<div className="my-3 grid grid-cols-2 gap-2">{['Score card','Challenge'].map((name,i)=>
         <button key={name} aria-pressed={challenge===!!i} className={btn+' aria-pressed:bg-[#aee9d0]'}
           onClick={()=>{setChallenge(!!i);setNotice('');setManual(false)}}>{name}</button>)}</div>}
       <img src={url} alt={text} className="mx-auto my-2 max-h-[50dvh] max-w-full rounded-2xl"/>
       <div className="grid grid-cols-2 gap-2">
-        {webCards && typeof navigator.share==='function' && <button className={btn+' col-span-2 bg-pink-200'} onClick={share}>Share</button>}
+        {!isPlaygamaMode() && typeof navigator.share==='function' && <button className={btn+' col-span-2 bg-pink-200'} onClick={share}>Share</button>}
         <a className={btn+' flex items-center justify-center'} href={url} download={filename}>Save image</a>
         <button className={btn} onClick={copy}>Copy text</button>
       </div>

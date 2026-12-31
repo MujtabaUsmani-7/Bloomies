@@ -61,6 +61,10 @@ export interface LeaderboardEntry extends ScoreRecord {
 }
 
 export interface PlayerProgress {
+  pollen?:number;
+  rewardRevision?:number;
+  unseen?:number[];
+  trail?: import('../beyond/quests').Trail;
   login?: {date:string; streak:number};
   mission?: { day: string; count: number };
   bestScore: number;
@@ -95,5 +99,6 @@ export interface HudSnapshot {
   dangerSeconds: number;
   isDanger: boolean;
   dropCount: number;
+  twinAvailable?:boolean;
   mergesThisRun: number;
 }

@@ -76,8 +76,12 @@ export function normalizeEndpoint(raw: unknown): string {
 }
 
 // Only deployment-controlled configuration may select a JSONP script source.
+const privateBuild = import.meta.env.DEV || import.meta.env?.MODE==='playtest' ||
+  (typeof location!=='undefined' && ['localhost','127.0.0.1','[::1]'].includes(location.hostname));
+export const mockScores=privateBuild && typeof location!=='undefined' &&
+  location.hostname==='127.0.0.1' && new URLSearchParams(location.search).get('qa')==='mock';
 export function getLeaderboardEndpoint(): string {
-  if (typeof window === 'undefined') return '';
+  if (typeof window === 'undefined'||privateBuild) return '';
   // Playgama builds must not call external services; scores stay on-device via Bridge Storage.
   if (isPlaygamaMode()) return '';
   return normalizeEndpoint(window.BLOOMIES_CONFIG?.leaderboardUrl);
@@ -450,6 +454,11 @@ export async function submitGlobalScore(
   playerName: string,
   playerId: string
 ): Promise<GlobalSubmitResponse> {
+  if(mockScores){
+    const response=await fetch('/__mock_score',{method:'POST',body:String(record.ts),redirect:'error'});
+    if(!response.ok)throw new Error('Mock submission rejected');
+    return await response.json() as GlobalSubmitResponse;
+  }
   const endpoint = getLeaderboardEndpoint();
   if (!endpoint) throw new Error('Leaderboard is not configured');
   const safeName = sanitizePlayerName(playerName) || 'Gardener';
@@ -463,7 +472,8 @@ export async function submitGlobalScore(
     date: record.date,
     pid: sanitizePlayerId(playerId),
   });
-  const payload = await fetchJson(url);
+  // Never fall back to a second write via JSONP after an ambiguous network failure.
+  const payload = await fetchJsonViaFetch(url);
   const result: GlobalSubmitResponse = {
     rank: Number.isFinite(Number(payload.rank)) ? Number(payload.rank) : undefined,
     improved: Boolean(payload.improved),
