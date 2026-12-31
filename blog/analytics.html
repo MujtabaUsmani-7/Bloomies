@@ -19,6 +19,8 @@ function start(){
   }
   for(const name of ['utm_source','utm_medium','utm_campaign','utm_content']){
     const value=params.get(name);
+    // Instagram appends its own shorthand to bio links. Keep one GA4 source.
+    if(name==='utm_source' && source==='instagram' && /^ig$/i.test(value))continue;
     if(value&&/^[a-z0-9_-]{1,60}$/i.test(value))landing.searchParams.set(name,value);
   }
   gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:landing.href});

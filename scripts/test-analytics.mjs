@@ -23,3 +23,7 @@ for(const network of ['instagram','tiktok','youtube']){
 }
 assert.equal(run('?utm_source=musta_qa&utm_medium=test&secret=abc').ctx.dataLayer[2][2].page_location,'https://www.bloomiesgarden.com/?utm_source=musta_qa&utm_medium=test');
 console.log('Passed: platform attribution, Clarity labels and query filtering');
+
+const bio=run('?src=instagram&utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=private');
+assert.equal(bio.ctx.dataLayer[2][2].page_location,'https://www.bloomiesgarden.com/?utm_source=instagram&utm_medium=social&utm_campaign=bloomies_garden&utm_content=link_in_bio');
+console.log('Passed: Instagram bio redirect and click ID removal');
