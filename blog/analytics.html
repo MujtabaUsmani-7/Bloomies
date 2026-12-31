@@ -43,3 +43,13 @@ function setup(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
+<script>
+window.addEventListener('message',function(e){
+  if(e.origin!=='https://bloomies.mustacreations.workers.dev'||!e.data||e.data.type!=='bloomies:round')return;
+  const game=document.querySelector('iframe[src="https://bloomies.mustacreations.workers.dev/"]');
+  if(!game||e.source!==game.contentWindow||typeof window.clarity!=='function')return;
+  try{if(localStorage.getItem('bloomies.statistics.v1')!=='yes')return}catch(err){return}
+  if(e.data.phase==='start')window.clarity('event','game_start');
+  if(e.data.phase==='replay')window.clarity('event','game_replay');
+});
+</script>
