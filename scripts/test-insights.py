@@ -76,11 +76,12 @@ def test(browser, mobile, mode, challenges=False):
         tap(box['x']+box['width']*(.5+.27*math.sin(.83*i)),box['y']+box['height']*.5)
     diagrams={}
     def diagram(name):
-        markup=p.evaluate("""()=>[...document.querySelectorAll('style')].filter(s=>s.textContent.includes('bloomies-replay:defined')).map(s=>s.outerHTML).join('')+document.querySelector('bloomies-replay').outerHTML""")
+        markup=p.evaluate("""()=>[...document.querySelectorAll('style')].filter(s=>s.textContent.includes('bloomies-replay:state(live)')).map(s=>s.outerHTML).join('')+document.querySelector('bloomies-replay').outerHTML""")
         diagrams[name]=markup
     def render(name,markup):
-        # Inert DOM playback, without the live page's scripts.
-        replay=browser.new_page(viewport=dict(width=w,height=h),java_script_enabled=False)
+        # Clarity registers an empty class for each custom element during replay.
+        replay=browser.new_page(viewport=dict(width=w,height=h))
+        replay.evaluate("customElements.define('bloomies-replay',class extends HTMLElement {})")
         replay.set_content('<meta charset="utf-8">'+markup)
         assert replay.locator('bloomies-replay').is_visible()
         replay.screenshot(path=proof/(str(w)+name+'.png'))

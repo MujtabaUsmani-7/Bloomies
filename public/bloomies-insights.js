@@ -54,15 +54,21 @@
     return node;
   }
 
-  // Session players rebuild HTML without running this page's scripts. An undefined
-  // custom element shows its static fallback there. On the live page it is hidden
-  // before insertion, has no interaction or accessibility surface, and takes no space.
+  // Clarity recreates registered custom elements as empty classes. Only our
+  // live constructor sets this internal state. If unsupported, omit the diagram
+  // and keep the event stream. Never risk displaying it over the real board.
   function createDiagram() {
     const tag = 'bloomies-replay';
-    if (!window.customElements || customElements.get(tag)) return;
-    customElements.define(tag, class extends HTMLElement {});
+    if (!window.customElements || customElements.get(tag) || !window.ElementInternals ||
+        !('states' in ElementInternals.prototype) || !CSS.supports('selector(:state(live))')) return;
+    customElements.define(tag, class extends HTMLElement {
+      constructor() {
+        super();
+        this.attachInternals().states.add('live');
+      }
+    });
     const style = document.createElement('style');
-    style.textContent = tag + ':defined{display:none!important}';
+    style.textContent = tag + ':state(live){display:none!important}';
     document.head.appendChild(style);
     const panel = document.createElement(tag);
     panel.setAttribute('aria-hidden', 'true');
