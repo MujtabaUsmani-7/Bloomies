@@ -3,12 +3,12 @@
 'use strict';
 if(location.hostname!=='www.bloomiesgarden.com'||window.bloomiesStats)return;
 window.bloomiesStats=true;
-const key='bloomies.statistics.v1', id='G-K3Z3GJ061L';
+const id='G-K3Z3GJ061L';
 function load(src){const s=document.createElement('script');s.async=true;s.src=src;document.head.appendChild(s)}
-function start(){
+function start(clarityAllowed){
   window.dataLayer=window.dataLayer||[];
   function gtag(){window.dataLayer.push(arguments)}
-  gtag('consent','default',{analytics_storage:'granted',ad_storage:'denied',ad_user_data:'denied',ad_personalization:'denied'});
+  gtag('consent','update',{analytics_storage:'granted'});
   const params=new URLSearchParams(location.search);
   const landing=new URL(location.pathname,location.origin);
   const source=params.get('src');
@@ -25,22 +25,141 @@ function start(){
   }
   gtag('js',new Date());gtag('config',id,{allow_google_signals:false,allow_ad_personalization_signals:false,page_location:landing.href});
   load('https://www.googletagmanager.com/gtag/js?id='+id);
+  if(!clarityAllowed)return;
+  const beacon=document.createElement('script');
+  beacon.type='module';
+  beacon.src='https://static.cloudflareinsights.com/beacon.min.js';
+  beacon.dataset.cfBeacon=JSON.stringify({token:'4488a018c20e487f9689a8082f62898f'});
+  document.body.append(beacon);
   const q=window.clarity=window.clarity||function(){(q.q=q.q||[]).push(arguments)};
   q('consentv2',{analytics_Storage:'granted',ad_Storage:'denied'});
   if(landing.searchParams.has('utm_source'))q('set','visit_source',landing.searchParams.get('utm_source'));
   load('https://www.clarity.ms/tag/101axtbh728');
 }
 function setup(){
- let choice='';try{choice=localStorage.getItem(key)||''}catch(e){}
- const box=document.createElement('div');box.setAttribute('role','group');box.setAttribute('aria-label','Optional analytics');box.style.cssText='background:#fff9ef;color:#314d41;padding:10px 14px;text-align:center;font:14px/1.45 system-ui;position:relative;z-index:2';
- const btn=(text,fn)=>{const b=document.createElement('button');b.type='button';b.style.cssText='font:600 14px system-ui;background:#daf2df;color:#174632;border:none;border-radius:20px;margin:4px;padding:9px 14px;cursor:pointer';b.textContent=text;b.onclick=fn;box.appendChild(b)};
- function compact(){box.replaceChildren();btn('Analytics settings: '+(choice==='yes'?'on':'off'),ask);(document.getElementById('garden-library')||document.getElementById('garden-footer')||document.body).appendChild(box)}
- function save(v){const active=choice==='yes';choice=v;try{localStorage.setItem(key,v)}catch(e){}compact();if(v==='yes'&&!active)start();if(v==='no'&&active){window['ga-disable-'+id]=true;if(window.clarity)window.clarity('consentv2',{analytics_Storage:'denied',ad_Storage:'denied'});for(const cookie of document.cookie.split(';')){const n=cookie.split('=')[0].trim();if(/^(_ga($|_)|_clck$|_clsk$)/.test(n))for(const domain of ['','; Domain=bloomiesgarden.com','; Domain=www.bloomiesgarden.com'])document.cookie=n+'=; Max-Age=0; Path=/'+domain}location.reload()}}
- function ask(){box.textContent='Allow optional cookies for Google Analytics visit counts and Microsoft Clarity heatmaps and session recordings? Change this anytime under Analytics settings. ';const a=document.createElement('a');a.href='/p/privacy-policy.html';a.textContent='Privacy';box.appendChild(a);btn('Allow analytics',()=>save('yes'));btn('No thanks',()=>save('no'))}
- if(location.pathname==='/p/privacy-policy.html'){const article=document.querySelector('.post-body');if(article){const note=document.createElement('p');note.textContent='Optional analytics: With your permission, Google Analytics measures visits and Microsoft Clarity provides heatmaps and session recordings. They use cookies and receive page, device and interaction data. Your choice is stored locally. To withdraw, open Analytics settings at the bottom of the page and select No thanks.';article.appendChild(note)}}
- if(choice){compact();if(choice==='yes')start()}else{ask();document.body.prepend(box)}
+ const storageKey='bloomies.cookies.v2';
+ const fc=window.googlefc=window.googlefc||{};
+ fc.callbackQueue=fc.callbackQueue||[];
+ let region='unknown',loaded=false,mode,tc,watching=false;
+ const privacy='/p/privacy-policy.html';
+ const dialog=document.createElement('aside');
+ dialog.id='bloomies-cookies';
+ dialog.hidden=true;
+ dialog.setAttribute('aria-label','Analytics cookies');
+ dialog.innerHTML=`
+ <style>
+ #bloomies-cookies[hidden]{display:none!important}
+ #bloomies-cookies{position:fixed;inset:auto 0 0;z-index:99999;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:16px;padding:6px 12px calc(6px + env(safe-area-inset-bottom));background:#fffaf2;color:#46384b;border-top:1px solid #decfca;box-shadow:0 -3px 12px #4935500a;font:14px/1.35 system-ui;text-align:left}
+ #bloomies-cookies a{color:#185b49!important;text-decoration:underline}
+ #bloomies-cookies .bc-row{display:flex;gap:6px;flex:none}
+ #bloomies-cookies button{font:600 14px system-ui;min-height:40px;cursor:pointer;border:0;border-radius:22px;color:#fff;background:#185b49;padding:6px 16px}
+ #bloomies-cookies #bc-reject{color:#164f42;background:#ddefe5}
+ #bloomies-cookies button:focus-visible{outline:2px solid #693e69;outline-offset:2px}
+ html body #bloomies-home{height:calc(100dvh - var(--bc-space,0px))!important}
+ body:not(:has(#bloomies-home)){padding-bottom:var(--bc-space,0px)}
+ @media(max-width:740px),(max-height:500px){#bloomies-cookies{gap:6px;font-size:12px;padding:4px 8px calc(4px + env(safe-area-inset-bottom))}#bloomies-cookies button{font-size:13px;padding:5px 11px}#bloomies-cookies .bc-extra{display:none}}
+ </style>
+ <span>Allow analytics cookies?<span class="bc-extra"> Google Analytics, Clarity session recordings and Cloudflare traffic reports.</span> <a target="_blank" rel="noopener" href="${privacy}">Details</a></span>
+ <div class="bc-row"><button id="bc-reject">Decline</button><button id="bc-accept">Allow</button></div>`;
+ document.body.append(dialog);
+ function fitBar(){
+   document.documentElement.style.setProperty('--bc-space',dialog.offsetHeight+'px');
+ }
+ function hideBar(){dialog.hidden=true;fitBar()}
+ if(window.ResizeObserver)new ResizeObserver(fitBar).observe(dialog);
+ else window.addEventListener('resize',fitBar);
+ function read(){
+   try{
+     const v=JSON.parse(localStorage.getItem(storageKey));
+     if(v&&typeof v.stats==='boolean'&&v.until>Date.now())return v;
+   }catch(e){}
+ }
+ function clearCookies(){
+   for(const pair of document.cookie.split(';')){
+     const n=pair.split('=')[0].trim();
+     if(/^(_ga($|_)|_clck$|_clsk$)/.test(n))
+       for(const suffix of ['','; Domain=bloomiesgarden.com','; Domain=www.bloomiesgarden.com'])
+         document.cookie=n+'=; Max-Age=0; Path=/'+suffix;
+   }
+ }
+ function apply(stats,clarity){
+   window.bloomiesAnalytics=!!stats;
+   if(!stats){
+     window['ga-disable-'+id]=true;
+     if(window.clarity)window.clarity('consentv2',{analytics_Storage:'denied',ad_Storage:'denied'});
+     clearCookies();
+   }
+   if((loaded&&!stats)||(window.clarity&&!clarity)){location.reload();return}
+   if(stats&&!loaded){loaded=true;window['ga-disable-'+id]=false;start(clarity)}
+ }
+ function choose(stats){
+   if(region==='google')return;
+   try{localStorage.setItem(storageKey,JSON.stringify({stats,until:Date.now()+15552000000}))}catch(e){}
+   hideBar();
+   apply(stats,stats);
+ }
+ function show(){
+   if(region==='google'){
+     if(typeof fc.showRevocationMessage==='function')fc.showRevocationMessage();
+     return;
+   }
+   dialog.hidden=false;fitBar();
+ }
+ window.bloomiesCookieSettings=show;
+ dialog.querySelector('#bc-reject').onclick=()=>choose(false);
+ dialog.querySelector('#bc-accept').onclick=()=>choose(true);
+
+ function local(){
+   if(region!=='unknown')return;
+   region='local';
+   const v=read();
+   if(v)apply(v.stats,v.stats);else show();
+ }
+ function european(){
+   if(region!=='google'){
+     region='google';hideBar();
+     try{localStorage.removeItem(storageKey)}catch(e){}
+   }
+   // A Google decision does not authorize unrelated vendors.
+   if(tc?.eventStatus==='cmpuishown'&&loaded&&!window.clarity&&mode!==2)return;
+   const ready=tc&&['useractioncomplete','tcloaded'].includes(tc.eventStatus);
+   const yes=ready&&tc.purpose?.consents?.[1]&&tc.vendor?.consents?.[755]&&mode===1;
+   apply(!!yes,false);
+ }
+ function listen(){
+   if(watching||typeof window.__tcfapi!=='function')return;
+   watching=true;
+   window.__tcfapi('addEventListener',2,(data,ok)=>{
+     if(!ok||!data)return;
+     if(data.gdprApplies===false){local();return}
+     if(data.gdprApplies!==true)return;
+     tc=data;
+     mode=fc.getGoogleConsentModeValues?.()?.analyticsStoragePurposeConsentStatus;
+     european();
+   });
+ }
+ fc.callbackQueue.push({CONSENT_API_READY:listen});
+ fc.callbackQueue.push({CONSENT_MODE_DATA_READY:()=>{
+   mode=fc.getGoogleConsentModeValues?.()?.analyticsStoragePurposeConsentStatus;
+   if(mode===1||mode===2)european();
+   else if(mode===3&&tc?.gdprApplies!==true)local();
+ }});
+ listen();
+ const monitor=setInterval(()=>{
+   listen();
+   if(region!=='google'&&document.querySelector('.fc-dialog-container')?.getClientRects().length)european();
+   if(region==='google'&&watching)clearInterval(monitor);
+ },350);
+ setTimeout(()=>clearInterval(monitor),30000);
+ setTimeout(()=>{if(!watching&&region==='unknown')local()},3000);
+ window.addEventListener('storage',e=>{if(e.key===storageKey&&region==='local')location.reload()});
+ if(location.pathname===privacy){
+   const article=document.querySelector('.post-body');
+   const para=article&&Array.from(article.querySelectorAll('p')).find(el=>el.textContent.includes('This blog shows Adsterra'));
+   if(para)para.textContent='Open Cookie settings under More to review or withdraw your choices. Google handles European consent for Google advertising and analytics. Where our own cookie panel appears, it controls Google Analytics and Microsoft Clarity. Adsterra ads load automatically, separately from these choices. Choices in that panel are stored locally for up to 180 days. Adsterra and its partners may process device and browser details, IP addresses, cookies and interactions to deliver and measure banners and the Social Bar. Google Analytics measures visits and game events. Cloudflare Web Analytics measures page views, referrals and loading speed when local analytics is allowed. Microsoft Clarity provides heatmaps and session recordings when enabled. Rejecting optional cookies does not prevent playing or saving. You can clear existing cookies in your browser.';
+ }
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup);else setup();
+if(document.readyState==='loading'&&!document.getElementById('bloomies-home'))document.addEventListener('DOMContentLoaded',setup);else setup();
 })();
 </script>
 <script>
@@ -48,7 +167,7 @@ window.addEventListener('message',function(e){
   if(e.origin!=='https://bloomies.mustacreations.workers.dev'||!e.data||e.data.type!=='bloomies:round')return;
   const game=document.querySelector('iframe[src="https://bloomies.mustacreations.workers.dev/"]');
   if(!game||e.source!==game.contentWindow||typeof window.clarity!=='function')return;
-  try{if(localStorage.getItem('bloomies.statistics.v1')!=='yes')return}catch(err){return}
+  if(!window.bloomiesAnalytics)return;
   if(e.data.phase==='start')window.clarity('event','game_start');
   if(e.data.phase==='replay')window.clarity('event','game_replay');
 });
@@ -58,7 +177,7 @@ window.addEventListener('message',function(e){
   if(e.origin!=='https://bloomies.mustacreations.workers.dev'||!e.data)return;
   const frame=document.querySelector('iframe[src="https://bloomies.mustacreations.workers.dev/"]');
   if(!frame||e.source!==frame.contentWindow||!window.dataLayer)return;
-  try{if(localStorage.getItem('bloomies.statistics.v1')!=='yes')return}catch(err){return}
+  if(!window.bloomiesAnalytics)return;
   function send(){window.dataLayer.push(arguments)}
   if(e.data.type==='bloomies:round'&&['classic','daily','wild'].includes(e.data.mode)&&['start','replay'].includes(e.data.phase)){
     send('event','game_'+e.data.phase,{game_mode:e.data.mode});
@@ -70,3 +189,4 @@ window.addEventListener('message',function(e){
   }
 });
 </script>
+<script defer src="https://bloomies.mustacreations.workers.dev/bloomies-insights.js"></script>

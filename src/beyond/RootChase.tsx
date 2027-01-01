@@ -1,3 +1,4 @@
+import { dot, endChallenge, useScene } from '../game/insights';
 import { VolumeControl } from '../components/VolumeControl';
 import { Crossing } from './Crossing';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,6 +48,21 @@ export function RootChase({ source, skin, species, shield, paused, finish }: Pro
     closed.current = true;
     finish(run.result ?? 'skipped');
   };
+  useScene('challenge', () => {
+    const dots = [];
+    for (const row of run.rows) {
+      const y = 475 - (row.distance - run.distance) * 13;
+      if (row.passed || y < 0) continue;
+      for (const lane of row.blocks) dots.push(dot(210 + lane * 138, y, 31, 0));
+      dots.push(dot(210 + row.sap * 138, y, 16, 3));
+    }
+    dots.push(dot(210 + run.x * 138, 475 - run.height * 30, 37, 2));
+    return { view: 'chase', phase: run.result ?? (paused || halt ? 'PAUSED' : phase), dots, progress: run.sap };
+  });
+  useEffect(() => {
+    if (phase === 'error') endChallenge('chase', 'error');
+    if (phase === 'end') endChallenge('chase', run.result === 'mended' ? 'success' : 'miss');
+  }, [phase, run]);
   useReturn(phase === 'end' || phase === 'error', paused, back);
   useEffect(() => {
     const dialog = panel.current!;

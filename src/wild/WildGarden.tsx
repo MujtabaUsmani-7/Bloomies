@@ -1,3 +1,5 @@
+import { meta } from './vinesAndHybrids';
+import { dot, gameOver, useScene } from '../game/insights';
 import { ShareCardModal } from '../components/ShareCardModal';
 import { GardenScene } from '../components/GardenScene';
 import { notifyBlogRound } from '../game/blogRound';
@@ -107,6 +109,20 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
   const playgama=usePlaygamaState();
   const [ad,setAd]=useState<AdBreakPreviewState>();
   const lastAdRun=useRef<WildRun|null>(null);
+  const lastStart = useRef(-1);
+  const lastOver = useRef<WildRun | null>(null);
+  useScene('wild', () => {
+    const run = game.current;
+    if (!run) return;
+    const { mid, zoom } = run.field;
+    const dots = [];
+    for (const body of run.bodies.values()) {
+      dots.push(dot((body.position.x-mid)/zoom+210, (body.position.y-590)/zoom+590,
+        (body.circleRadius || 20)/zoom, meta(body).stage));
+      if (dots.length >= 80) break;
+    }
+    return { view: 'wild', phase: run.paused ? 'PAUSED' : run.phase, dots };
+  }, visible);
   const bonusRun=useRef(-1);
   async function bonusReplay(){
     const current=game.current;
@@ -123,7 +139,10 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
   const playgamaActive=playgama.active;
   const playgamaTouch=playgamaActive&&(playgama.deviceType==='mobile'||playgama.deviceType==='tablet');
   useEffect(()=>{
-    notifyBlogRound('wild', iteration > 0, progress.adsRemoved);
+    if (lastStart.current !== iteration) {
+      lastStart.current = iteration;
+      notifyBlogRound('wild', game.current?.phase === 'gameover', progress.adsRemoved);
+    }
     portalAds.beginRound();
     const run=new WildRun(owned(progress.selectedSkin,progress.unlockedSkins),update,
       type=>{if(type==='rain')portalAds.powerBreak(type,progress.adsRemoved)});
@@ -157,6 +176,10 @@ export function WildGarden({onExit,visible=true}:{onExit:()=>void;visible?:boole
   const over=s?.phase==='gameover';
   useEffect(()=>{
     const current=game.current;
+    if (over && current?.phase === 'gameover' && lastOver.current !== current) {
+      lastOver.current = current;
+      gameOver('wild');
+    }
     // On replay the previous snapshot can outlive its run by one React commit.
     if(!over||!playgamaActive||!current||current.phase!=='gameover'||lastAdRun.current===current||!portalAds.isInterstitialAvailable())return;
     lastAdRun.current=current;

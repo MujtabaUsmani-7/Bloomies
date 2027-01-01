@@ -1,3 +1,4 @@
+import { dot, endChallenge, useScene } from '../game/insights';
 import { VolumeControl } from '../components/VolumeControl';
 import { Crossing } from './Crossing';
 import { useEffect, useRef, useState } from 'react';
@@ -42,6 +43,21 @@ export function GardenGame({ id, shield, source, paused, finish }: Props) {
     closed.current = true;
     finish(game.result ?? 'skip');
   }
+  useScene('challenge', () => {
+    const state = game.result ?? (paused || halt ? 'PAUSED' : phase);
+    if (game instanceof Rescue) {
+      const dots = game.sprouts.filter(s => !s.saved).map(s => dot(210 + s.x * 44, 300 + s.z * 60, 25, 1));
+      dots.push(dot(210 + game.boat.x * 44, 300 + game.boat.z * 60, 30, 4));
+      return { view: id, phase: state, dots, progress: game.rescued };
+    }
+    const dots = [0, 1, 2, 3].map(i => dot(116 + 188 * (i % 2), 200 + 200 * Math.floor(i / 2),
+      72, game.bright === i ? 3 : 6));
+    return { view: id, phase: state === 'play' ? game.phase : state, dots, progress: game.rounds };
+  });
+  useEffect(() => {
+    if (phase === 'error') endChallenge(id, 'error');
+    if (phase === 'end' && game.result) endChallenge(id, game.result);
+  }, [phase, game, id]);
   useReturn(phase === 'end' || phase === 'error', paused, exit);
   const canPlay = phase === 'play' && !halt && !paused;
   function steer(x: number, y: number) {

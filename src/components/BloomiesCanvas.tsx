@@ -1,3 +1,4 @@
+import { dot, useScene } from '../game/insights';
 import { Interludes, type Challenge, type Interlude } from '../beyond/interludes';
 import { drawCracks } from '../game/cracks';
 import type { Outcome } from '../beyond/chase';
@@ -156,6 +157,20 @@ export const BloomiesCanvas = forwardRef<BloomiesCanvasHandle, BloomiesCanvasPro
       showers: Shower[];
       pendingMerges: Array<[number, number]>;
     } | null>(null);
+
+    useScene('board', () => {
+      const sim = simRef.current;
+      const phase = paused && gameState === 'PLAYING' ? 'PAUSED' : gameState;
+      const dots = [];
+      if (sim && gameState !== 'TITLE_MENU') {
+        for (const { body, stage } of sim.flowers.values()) {
+          dots.push(dot(body.position.x, body.position.y, FLOWER_STAGES[stage].radius, stage));
+          if (dots.length >= 80) break;
+        }
+        if (phase === 'PLAYING') dots.push(dot(sim.aimX, 48, FLOWER_STAGES[sim.currentStage].radius, sim.currentStage));
+      }
+      return { view: mode, phase, dots };
+    });
 
     function firstTwin(sim: NonNullable<typeof simRef.current>) {
       if (!sim.guidePair || sim.dropCount !== 1 || sim.flowers.size !== 1) return;

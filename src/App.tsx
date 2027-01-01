@@ -1,3 +1,4 @@
+import { gameOver, enterChallenge, endChallenge } from './game/insights';
 import { RootChase } from './beyond/RootChase';
 import type { Outcome } from './beyond/chase';
 import type { Interlude } from './beyond/interludes';
@@ -348,12 +349,14 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
   function startAdventure(event: Interlude) {
     setPeek(null);
     setTrailNotice('');
+    enterChallenge(mode, event.id);
     setAdventure({ ...event, species: progress.unlockedStages.slice() });
   }
 
   function finishAdventure(result: Result = 'skip', repair?: Outcome) {
     if (!adventure) return;
     const { id } = adventure;
+    endChallenge(id, result);
     setAdventure(null);
     if (repair) canvasRef.current?.repairPot(repair);
     if (id !== 'four' && result === 'success') {
@@ -490,6 +493,7 @@ function StandardGarden({ wild,onWild,onReturn }: { wild:boolean;onWild:()=>void
       setActivePowerUp(null);
       setHud(finalHud);
       playingRef.current=false;
+      gameOver(mode);
       setGameState('GAME_OVER');
 
       const scoreCoins = Math.max(5, Math.floor(finalHud.score / 120));

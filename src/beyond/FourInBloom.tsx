@@ -1,3 +1,4 @@
+import { dot, endChallenge, useScene } from '../game/insights';
 import { VolumeControl } from '../components/VolumeControl';
 import { Crossing } from './Crossing';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
@@ -39,6 +40,15 @@ export default function FourInBloom({ source, beeReady, reward, paused, finish }
   const thinking = !stopped && !falling && !result && turn === 'bramble';
   const resultAction = useRef(reward);
   resultAction.current = reward;
+  useScene('challenge', () => ({
+    view: 'four', phase: finished ? (result === 'flower' ? 'won' : result === 'bramble' ? 'lost' : 'draw')
+      : entering ? 'intro' : stopped ? 'PAUSED' : turn === 'flower' ? 'player' : 'opponent',
+    dots: board.map((cell, i) => dot(36 + 58 * (i % COLS), 152 + 59 * Math.floor(i / COLS),
+      25, cell === 'flower' ? 3 : cell === 'bramble' ? 6 : 11)),
+  }));
+  useEffect(() => {
+    if (finished) endChallenge('four', result === 'draw' ? 'draw' : result === 'flower' ? 'success' : 'miss');
+  }, [finished, result]);
   useReturn(finished, stopped, finish);
   useEffect(() => {
     const el = dialog.current!;

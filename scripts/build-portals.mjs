@@ -34,6 +34,7 @@ const PLAYGAMA_BRIDGE_SCRIPT =
 const PLAYGAMA_EXCLUDE_FILES = new Set([
   'config.js',
   '_headers',
+  'bloomies-insights.js',
   'robots.txt',
   'sitemap.xml',
   'og-image.jpg',
