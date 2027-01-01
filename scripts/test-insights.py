@@ -7,6 +7,8 @@ from playwright.sync_api import sync_playwright
 site = 'https://www.bloomiesgarden.com'
 game = 'https://bloomies.mustacreations.workers.dev'
 widget = Path('blog/analytics.html').read_text(encoding='utf8')
+# The production sitewide widget also contains the Social Bar. Keep all ads out of QA.
+widget += Path('blog/social-bar.html').read_text(encoding='utf8').splitlines()[0]
 parent = '''<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <style>body{margin:0}#bloomies-home{position:relative}iframe{border:0;width:100%;height:100%}</style>
 <main id="bloomies-home"><iframe src="''' + game + '''/"></iframe></main>''' + widget

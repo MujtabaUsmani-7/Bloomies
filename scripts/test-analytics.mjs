@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
-const src=fs.readFileSync(new URL('../blog/analytics.html',import.meta.url),'utf8').split('<script defer')[0].trim().slice(8,-9).replace(/<\/script>\s*<script>/g,'\n');
+const src=fs.readFileSync(new URL('../blog/analytics.html',import.meta.url),'utf8').trim().slice(8,-9).replace(/<\/script>\s*<script>/g,'\n');
+const loader = '<script defer src="https://bloomies.mustacreations.workers.dev/bloomies-insights.js"></script>';
+const footer = fs.readFileSync(new URL('../blog/social-bar.html',import.meta.url),'utf8');
+assert.equal(footer.split(loader).length, 2);
 const game={contentWindow:{}};
 const store=new Map();
 function run(search=''){
